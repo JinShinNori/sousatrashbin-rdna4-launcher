@@ -1,6 +1,6 @@
 # SousaTrashBIN RDNA4 AMD Launcher
 
-An **unofficial Windows community launcher** for [SousaTrashBin’s Larp builds](https://github.com/SousaTrashBin/larp).
+An **unofficial Windows community launcher** for [SousaTrashBin’s Larp AMD RDNA 4 builds](https://github.com/SousaTrashBin/larp).
 
 **Runtime credit goes to SousaTrashBin and the Larp upstream contributors.** This repository contains the separate launcher interface maintained by [JinShinNori](https://github.com/JinShinNori). It does not claim authorship of the runtime or modify its translator.
 
@@ -45,8 +45,7 @@ Output: `src/build/SousaTrashBIN RDNA4 AMD.exe`.
 - **[Larp upstream contributors](https://github.com/larpcity/larp)** — underlying compatibility layer.
 - **[joeplenty / Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)** — optional trainer.
 - **[ACDevkit / Kerosene](https://github.com/ACDevkit/Kerosene)** — optional trainer.
-- **JinShinNori** — launcher project maintenance and supplied visual design.
-- Background and logo supplied by the maintainer with permission to publish.
+
 
 Credits do not imply endorsement or an affiliation with the credited projects.
 
