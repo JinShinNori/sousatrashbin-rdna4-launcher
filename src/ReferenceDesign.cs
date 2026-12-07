@@ -1,0 +1,33 @@
+using System;using System.IO;using System.Linq;using System.Collections.Generic;using System.Windows;using System.Windows.Controls;using System.Windows.Media;using System.Windows.Media.Imaging;using System.Windows.Media.Animation;
+namespace LarpDashboard {partial class Launcher {
+ TextBlock currentBuild,latestBuild;Button dashboardUpdate;string dashboardState;
+ BitmapImage BrandImage(string name){using(var stream=System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(name)){var b=new BitmapImage();b.BeginInit();b.CacheOption=BitmapCacheOption.OnLoad;b.StreamSource=stream;b.EndInit();b.Freeze();return b;}}
+ Border Glass(UIElement child){return new Border{Child=child,Padding=new Thickness(20),Margin=new Thickness(5),CornerRadius=new CornerRadius(20),Background=new SolidColorBrush(Color.FromArgb(225,48,15,66)),BorderBrush=new SolidColorBrush(Color.FromArgb(210,245,144,218)),BorderThickness=new Thickness(1)};}
+ TextBlock Caption(string text,int size){return new TextBlock{Text=text,FontSize=size,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,10)};}
+ void BuildReferenceDashboard(StackPanel home,Dictionary<string,string> ini,Dictionary<string,string> profile){
+  var logo=new Image{Source=BrandImage("BrandLogo.png"),Height=290,Stretch=Stretch.Uniform,Margin=new Thickness(0,0,0,20)};home.Children.Add(logo);
+  var cards=new System.Windows.Controls.Primitives.UniformGrid{Columns=3,Margin=new Thickness(0,8,0,4)};
+  var cp=new StackPanel();cp.Children.Add(Caption("Console profile",20));cp.Children.Add(Caption("Series S uses the title’s lower console profile.",11));console=new ComboBox{ItemsSource=new[]{"Series X","Series S"},SelectedItem=profile.ContainsKey("launcher/console")?profile["launcher/console"]:"Series X",MinHeight=42};cp.Children.Add(console);cards.Children.Add(Glass(cp));
+  var update=new StackPanel();var versions=new Grid();versions.ColumnDefinitions.Add(new ColumnDefinition());versions.ColumnDefinitions.Add(new ColumnDefinition());var left=new StackPanel();left.Children.Add(Caption("Current Version",13));currentBuild=Caption(InstalledTag(),18);left.Children.Add(currentBuild);versions.Children.Add(left);var right=new StackPanel{Margin=new Thickness(14,0,0,0)};right.Children.Add(Caption("Latest Version",13));latestBuild=Caption("Not checked",18);right.Children.Add(latestBuild);Grid.SetColumn(right,1);versions.Children.Add(right);update.Children.Add(versions);
+  dashboardUpdate=new Button{Content="Check for updates",MinHeight=46,Margin=new Thickness(0,8,0,0),FontSize=18,FontWeight=FontWeights.Bold};dashboardUpdate.Click+=async(s,e)=>{if(latestRelease!=null&&dashboardState=="update")await DownloadUpdate(true);else await CheckUpdates(true);};update.Children.Add(dashboardUpdate);cards.Children.Add(Glass(update));
+  var upscale=new StackPanel();upscale.Children.Add(Caption("Current Upscaler Settings",19));summary=new TextBlock{Text=Summary(ini),FontSize=14,LineHeight=23,TextWrapping=TextWrapping.Wrap};upscale.Children.Add(summary);cards.Children.Add(Glass(upscale));home.Children.Add(cards);
+  cards.Loaded+=(s,e)=>{int i=0;foreach(FrameworkElement card in cards.Children){var t=new TranslateTransform(0,10);card.RenderTransform=t;var d=new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(200)){BeginTime=TimeSpan.FromMilliseconds(i*45)};card.BeginAnimation(UIElement.OpacityProperty,d);t.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(10,0,TimeSpan.FromMilliseconds(200)){BeginTime=TimeSpan.FromMilliseconds(i++*45),EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});}};
+  intro=new CheckBox{Content="Skip intro",IsChecked=!profile.ContainsKey("launcher/skip_intro")||profile["launcher/skip_intro"]=="true",FontSize=15,Margin=new Thickness(10)};((ContentControl)window.FindName("IntroHost")).Content=intro;
+  window.SizeChanged+=(s,e)=>{double h=Math.Max(150,Math.Min(350,window.ActualHeight-570));logo.Height=h;};
+ }
+ string InstalledTag(){var m=System.Text.RegularExpressions.Regex.Match(Updates.Installed(root),@"v\d+\.\d+[^\s]*");return m.Success?m.Value:"Unverified";}
+ void SetDashboardRelease(string state,Release r){if(latestBuild==null)return;dashboardState=state;latestBuild.Text=r.Tag;currentBuild.Text=InstalledTag();dashboardUpdate.Content=state=="current"?"✓ Up to Date":state=="update"?"↓ Update Now":state=="ahead"?"Newer build installed":"Review build / check";dashboardUpdate.IsEnabled=state!="current"&&state!="ahead";if(state=="update")dashboardUpdate.Background=(Brush)window.FindResource("Sunset");}
+ void InitReferenceDesign(){
+  ((Image)window.FindName("WindowBackdrop")).Source=BrandImage("WorldBackground.png");((Image)window.FindName("HeaderLogo")).Source=BrandImage("BrandLogo.png");((Button)window.FindName("Browse")).Background=(Brush)window.FindResource("Sunset");((Button)window.FindName("Reload")).Background=(Brush)window.FindResource("Sunset");
+  tabs.SelectionChanged+=(s,e)=>{if(e.Source!=tabs)return;window.Dispatcher.BeginInvoke(new Action(()=>{var tab=tabs.SelectedItem as TabItem;if(tab==null)return;var content=tab.Content as FrameworkElement;if(content!=null){var motion=new TranslateTransform(0,10);content.RenderTransform=motion;content.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(200)));motion.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(10,0,TimeSpan.FromMilliseconds(200)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});}MoveNav(tab);}));};
+  window.SizeChanged+=(s,e)=>{var t=tabs.SelectedItem as TabItem;if(t!=null)MoveNav(t);};
+  tabs.AddHandler(ScrollViewer.ScrollChangedEvent,new ScrollChangedEventHandler((s,e)=>{var t=tabs.SelectedItem as TabItem;if(t!=null)MoveNav(t);}));
+  window.Loaded+=(s,e)=>{var tab=tabs.SelectedItem as TabItem;if(tab!=null)MoveNav(tab);};
+ }
+ void MoveNav(TabItem tab){
+  tabs.ApplyTemplate();var host=tabs.Template.FindName("NavHost",tabs) as Grid;var highlight=tabs.Template.FindName("SidebarHighlight",tabs) as Border;if(host==null||highlight==null||!tab.IsVisible)return;
+  double y=tab.TransformToAncestor(host).Transform(new Point(0,0)).Y;highlight.Width=Math.Max(0,host.ActualWidth-32);highlight.Height=Math.Max(40,tab.ActualHeight);
+  double old=Canvas.GetTop(highlight);if(double.IsNaN(old))old=y;highlight.BeginAnimation(Canvas.TopProperty,new DoubleAnimation(old,y,TimeSpan.FromMilliseconds(200)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
+ }
+ static T FindVisual<T>(DependencyObject p)where T:DependencyObject{for(int i=0;i<VisualTreeHelper.GetChildrenCount(p);i++){var c=VisualTreeHelper.GetChild(p,i);if(c is T)return (T)c;var found=FindVisual<T>(c);if(found!=null)return found;}return null;}
+}}

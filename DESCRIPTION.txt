@@ -1,0 +1,1 @@
+Unofficial Windows launcher for SousaTrashBin Larp AMD/RDNA 4 builds: graphics settings, pipeline warm-up, verified updates, runtime repair, save backups and trainer management.

@@ -1,0 +1,16 @@
+src/build/
+*.exe
+*.dll
+*.pdb
+*.log
+*.bak
+*.zip
+.cache/
+cache/
+data/
+logs/
+launcher-downloads/
+launcher-backups/
+game-dir.txt
+dashboard.ini
+.env

@@ -1,0 +1,13 @@
+using System;using System.IO;using System.Linq;using System.Windows;using System.Windows.Controls;using System.Windows.Media;using System.Windows.Media.Imaging;using System.Windows.Threading;
+namespace LarpDashboard {partial class Launcher {
+ void DesignVerification(){int step=0;string report="";string folder=AppDomain.CurrentDomain.BaseDirectory;var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(320)};
+  Action<string> snapshot=name=>{window.UpdateLayout();var bitmap=new RenderTargetBitmap((int)window.ActualWidth,(int)window.ActualHeight,96,96,PixelFormats.Pbgra32);bitmap.Render(window);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));using(var f=File.Create(Path.Combine(folder,name+".png")))png.Save(f);};
+  timer.Tick+=(s,e)=>{try{
+   if(step==0){if(tabs.Items.Count!=11||!loadedConfiguration)throw new Exception("Expected eleven functional pages.");SetDashboardRelease("current",new Release{Tag=InstalledTag()});if(dashboardUpdate.IsEnabled||dashboardUpdate.Content.ToString()!="✓ Up to Date")throw new Exception("Current release state incorrect");snapshot("dashboard-current");report+="PASS: eleven pages and Up to Date state.\r\n";}
+   else if(step==1){SetDashboardRelease("update",new Release{Tag="v9.9.9-ui-test"});if(!dashboardUpdate.IsEnabled||dashboardUpdate.Content.ToString()!="↓ Update Now")throw new Exception("Update state incorrect");snapshot("dashboard-update-test-fixture");report+="PASS: Update Now state (synthetic UI fixture, no install).\r\n";window.Width=1100;window.Height=740;}
+   else if(step==2){snapshot("dashboard-1100x740");foreach(string n in new[]{"Play","Save","RootPath","Browse","Reload"}){var el=(FrameworkElement)window.FindName(n);var point=el.TransformToAncestor(window).Transform(new Point());if(point.X<0||point.Y<0||point.X+el.ActualWidth>window.ActualWidth+1||point.Y+el.ActualHeight>window.ActualHeight+1)throw new Exception("Clipped shell control: "+n);}report+="PASS: shell controls within minimum window bounds.\r\n";tabs.SelectedIndex=1;}
+   else if(step>=3&&step<14){int i=step-3;tabs.SelectedIndex=i;window.UpdateLayout();var selected=tabs.SelectedItem as TabItem;if(selected.Content==null)throw new Exception("Missing page content");report+="PASS: page "+i+" "+selected.Tag+".\r\n";if(i==1)snapshot("first-time-setup");if(i==2)snapshot("display-settings");}
+   else{timer.Stop();File.WriteAllText(Path.Combine(folder,"design-verification.txt"),report+"No game launch, save modification, DLL loading or live memory testing performed.\r\n");window.Close();return;}step++;
+  }catch(Exception ex){timer.Stop();File.WriteAllText(Path.Combine(folder,"design-verification.txt"),report+"FAIL: "+ex);window.Close();}};window.Loaded+=(s,e)=>timer.Start();
+ }
+}}
