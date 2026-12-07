@@ -1,21 +1,47 @@
 # SousaTrashBIN RDNA4 AMD Launcher
 
+<img width="1672" height="941" alt="573c97e4-654d-46ad-b84d-4f0fdd4de309" src="https://github.com/user-attachments/assets/84714858-845e-4d3c-9aa9-11712bd92fda" />
+
 An **unofficial Windows community launcher** for [SousaTrashBin’s Larp AMD RDNA 4 builds](https://github.com/SousaTrashBin/larp).
 
 **Runtime credit goes to SousaTrashBin and the Larp upstream contributors.** 
 
+## Why This Launcher?
+
+This launcher brings common quality-of-life tools into one interface: checking for new SousaTrashBin AMD/RDNA 4 builds, downloading updates, warming shaders and recorded pipelines, managing trainers, and backing up or transferring saves between installations.
+
+It makes managing your existing Larp setup easier without replacing or modifying the underlying translator.
+
+**Save transfers do not convert save formats.** Importing and exporting between builds works only when those builds use compatible saves. Import currently accepts save ZIPs exported by this launcher.
+
+
+<img width="1919" height="1050" alt="image" src="https://github.com/user-attachments/assets/99bc8cf9-5451-4bf5-9647-d94f485ae9fb" />
+
+## How to Run
+
+1. Download and extract a compatible **FULL Windows runtime package** from [SousaTrashBin’s releases](https://github.com/SousaTrashBin/larp/releases).
+2. Download the **launcher ZIP** from this repository’s Releases section.
+3. Extract it and run **SousaTrashBIN RDNA4 AMD.exe**. No building required.
+4. Under **Launcher Location**, browse to your Larp installation folder or its `bin` folder, then click **Load**.
+5. For a new installation, select **Series X** or **Series S** and choose your game executable when prompted.
+6. Review your settings, click **Save changes**, then **PLAY**.
+
+**Already have Larp installed?** Start from step 2.
+
+The launcher does not include the game or Larp runtime. Close the game before changing settings, warming shaders or installing updates and trainers.
+
 ## Features
 
+- Automatically checks SousaTrashBin’s GitHub releases at startup and every 30 minutes while the launcher is open for newer AMD/RDNA 4 runtime builds. Notifications and optional verified download/install are included; automatic checks can be disabled.
 - Dashboard with console profile, installed runtime version and upscaler summary.
-- Series X / Series S profile selection and first-session setup.
-- Graphics, resolution, upscaling, frame generation and input settings exposed by compatible runtimes.
 - Skip intro, game executable selection and Ultimate Edition runtime option.
+- Series X / Series S profile selection and first-session setup.
 - Shader scanning and recorded pipeline warm-up with reported progress.
-- Runtime update checks, checksum-verified downloads, optional installation and backups.
+- Graphics, resolution, upscaling, frame generation and input settings exposed by compatible runtimes.
+- Checksum-verified runtime downloads, optional installation and backups.
 - Missing Agility SDK / SDL3 dependency detection and repair from a matching official FULL package.
 - Save-folder locator, save ZIP export/import, checksum validation and previous-storage backups.
 - Menyoo DX12 and Kerosene installation, update checks and reversible trainer uninstall.
-- Configuration backups, full-window artwork, readable panels and short UI transitions.
 
 Runtime support determines which options work. The Ultimate Edition option does not include any game content or grant ownership of paid content. Runtime update checks update Larp, not the launcher itself.
 
