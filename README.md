@@ -72,11 +72,6 @@ Output: `src/build/SousaTrashBIN RDNA4 AMD.exe`.
 - **[Larp upstream contributors](https://github.com/larpcity/larp)** — underlying compatibility layer.
 - **[joeplenty / Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)** — optional trainer.
 - **[ACDevkit / Kerosene](https://github.com/ACDevkit/Kerosene)** — optional trainer.
-<<<<<<< HEAD
-
-=======
-- Background and logo supplied by the maintainer with permission to publish.
->>>>>>> dc61649 (Add cross-launcher save import (folder and ZIP))
 
 Credits do not imply endorsement or an affiliation with the credited projects.
 
