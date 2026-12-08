@@ -29,16 +29,14 @@ partial class Launcher {
   }catch(Exception ex){MessageBox.Show(window,ex.Message,"Save import stopped",MessageBoxButton.OK,MessageBoxImage.Warning);status.Text="Save import stopped. Review the message before launching.";}
   finally{busy=updateOperation=false;Refresh();}
  }
- // For saves coming from another Larp-based launcher (Bogdy, dilih, etc.) that didn't export through
- // this launcher's own ZIP format: just point at that other launcher's save folder and go.
+ // For saves coming from another Larp-based launcher (Bogdy, dilih, etc.) as a plain folder, not a ZIP.
  async Task ImportSaveFolder(){
   try{
    RequireIdle();var containers=SaveTransfer.ContainerSaveFolders(root);
    if(containers.Count==0){MessageBox.Show(window,"No save folder was found for this installation yet. Run the game once first.","Import save folder",MessageBoxButton.OK,MessageBoxImage.Information);return;}
-   string container=containers[0];string source;
-   using(var dialog=new System.Windows.Forms.FolderBrowserDialog{Description="Select the OTHER launcher's save folder (the one containing Player~, SARC####~, SettingsProfileSettings~ folders)"}){
-    if(dialog.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;source=dialog.SelectedPath;
-   }
+   string container=containers[0];
+   string source=Config.PickFolder("Select the OTHER launcher's save folder (the one containing Player~, SARC####~, SettingsProfileSettings~ folders — or any folder above it, it searches down)",null);
+   if(source==null)return;
    if(MessageBox.Show(window,"Import saves from:\n"+source+"\n\ninto:\n"+container+"\n\nYour current saves here will be moved to a backup first, then replaced by the ones you picked. Continue?","Confirm save import",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes){status.Text="Save import cancelled. Current saves are unchanged.";return;}
    busy=updateOperation=true;Refresh();status.Text="Importing saves and backing up current ones…";
    string backup=await Task.Run(()=>SaveTransfer.ImportFolder(root,container,source));FindSaves();status.Text="Save import complete. Previous saves: "+backup;
@@ -56,8 +54,8 @@ partial class Launcher {
    using(var dialog=new System.Windows.Forms.OpenFileDialog{Filter="ZIP files|*.zip",Title="Choose the OTHER launcher's save ZIP"}){if(dialog.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;archive=dialog.FileName;}
    if(MessageBox.Show(window,"Import saves from:\n"+archive+"\n\ninto:\n"+container+"\n\nYour current saves here will be moved to a backup first, then replaced by the ones in this ZIP. Continue?","Confirm save import",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes){status.Text="Save import cancelled. Current saves are unchanged.";return;}
    busy=updateOperation=true;Refresh();status.Text="Reading ZIP and backing up current saves…";
-   string backup=await Task.Run(()=>SaveTransfer.ImportArchiveFolder(root,container,archive));FindSaves();status.Text="Save import complete. Previous saves: "+backup;
-   MessageBox.Show(window,"Import complete. Your previous saves are preserved at:\n"+backup,"Save import complete");
+   string backup2=await Task.Run(()=>SaveTransfer.ImportArchiveFolder(root,container,archive));FindSaves();status.Text="Save import complete. Previous saves: "+backup2;
+   MessageBox.Show(window,"Import complete. Your previous saves are preserved at:\n"+backup2,"Save import complete");
   }catch(Exception ex){MessageBox.Show(window,ex.Message,"Save import stopped",MessageBoxButton.OK,MessageBoxImage.Warning);status.Text="Save import stopped. Review the message before launching.";}
   finally{busy=updateOperation=false;Refresh();}
  }

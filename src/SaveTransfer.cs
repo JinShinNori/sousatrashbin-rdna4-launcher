@@ -47,6 +47,12 @@ public static class SaveTransfer {
    var root=XDocument.Load(reader).Root;if(root.Name!="save-export"||(string)root.Attribute("format")!="1")throw new Exception("Unsupported save archive format.");return root;
   }
  }
+ // True if this ZIP is this launcher's own save-export format (has the manifest ReadManifest expects).
+ // Used to tell apart "Export saves to ZIP" round-trips (storage/, this launcher only) from a save
+ // ZIP made by any other Larp-descended launcher (saves/, no manifest) in the single Import button.
+ public static bool IsOwnExport(string archive){
+  try{using(var zip=ZipFile.OpenRead(archive)){ReadManifest(zip);return true;}}catch{return false;}
+ }
  public static SaveArchiveInfo Inspect(string archive){using(var zip=ZipFile.OpenRead(archive)){var m=ReadManifest(zip);string title=(string)m.Attribute("title");if(!System.Text.RegularExpressions.Regex.IsMatch(title??"",@"^[0-9A-Fa-f]{8}$"))throw new Exception("Invalid save title identifier.");if(m.Elements("file").Count()>20000)throw new Exception("Too many save files.");return new SaveArchiveInfo{Title=title,Files=m.Elements("file").Count(),Hash=Updates.Hash(archive)};}}
  public static string Import(string root,string storage,string archive,SaveArchiveInfo approved){
   Updates.RequireStopped(root);storage=ValidateStorage(root,storage);if(Updates.Hash(archive)!=approved.Hash)throw new Exception("The ZIP changed after inspection. Select it again.");
@@ -114,20 +120,23 @@ public static class SaveTransfer {
   return previous;
  }
  // Imports a plain save folder (no ZIP, no manifest) copied over from another Larp-descended launcher
- // (Bogdy, dilih, etc.). Backs the current save container up first, same as Import() above.
+ // (Bogdy, dilih, etc.). Backs the current save container up first, same as Import() above. Searches
+ // recursively, same as the ZIP import below, so picking an outer folder (the title folder, "saves",
+ // or its <guid> subfolder — easy to do by mistake in a folder-tree picker) still finds the right spot.
  public static string ImportFolder(string root,string container,string sourceFolder){
-  string source=Path.GetFullPath(sourceFolder).TrimEnd(Path.DirectorySeparatorChar);
-  if(!Directory.Exists(source))throw new Exception("Source save folder not found.");
-  if((File.GetAttributes(source)&FileAttributes.ReparsePoint)!=0)throw new Exception("Linked save folders are not supported.");
+  string picked=Path.GetFullPath(sourceFolder).TrimEnd(Path.DirectorySeparatorChar);
+  if(!Directory.Exists(picked))throw new Exception("Source save folder not found.");
+  if((File.GetAttributes(picked)&FileAttributes.ReparsePoint)!=0)throw new Exception("Linked save folders are not supported.");
+  string source=FindSaveRoot(picked);
   return ReplaceContainer(root,container,source);
  }
  static string FindSaveRoot(string stage){
   var queue=new Queue<string>();queue.Enqueue(stage);
   while(queue.Count>0){
    string dir=queue.Dequeue();if(LooksLikeSaveFolder(dir))return dir;
-   foreach(string sub in Directory.GetDirectories(dir))queue.Enqueue(sub);
+   foreach(string sub in Directory.GetDirectories(dir)){if((File.GetAttributes(sub)&FileAttributes.ReparsePoint)!=0)continue;queue.Enqueue(sub);}
   }
-  throw new Exception("This ZIP doesn't look like a compatible save backup (expected Player~ / SARC####~ / SettingsProfileSettings~ somewhere inside it).");
+  throw new Exception("This doesn't look like a compatible save backup (expected Player~ / SARC####~ / SettingsProfileSettings~ somewhere inside it).");
  }
  // Imports a plain ZIP (no manifest required) made by any other launcher's own "export saves" feature,
  // or just a ZIP of that launcher's save folder made by hand. Looks for the save containers at the top

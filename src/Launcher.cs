@@ -53,10 +53,27 @@ public static class Config {
   }
   return string.Join("\r\n",lines);
  }
+ // The modern Explorer-style folder picker (address bar, pasteable path, sidebar) instead of the old
+ // tree-only FolderBrowserDialog. Falls back to that old dialog if the native one can't be created.
+ public static string PickFolder(string title,string initialDirectory){
+  System.Windows.Interop.WindowInteropHelper owner=null;
+  try{owner=new System.Windows.Interop.WindowInteropHelper(Application.Current.MainWindow);return NativeFolderPicker.Pick(owner.Handle,title,initialDirectory);}
+  catch{
+   using(var dialog=new System.Windows.Forms.FolderBrowserDialog{Description=title}){
+    if(!string.IsNullOrEmpty(initialDirectory)&&System.IO.Directory.Exists(initialDirectory))dialog.SelectedPath=initialDirectory;
+    return dialog.ShowDialog()==System.Windows.Forms.DialogResult.OK?dialog.SelectedPath:null;
+   }
+  }
+ }
  public static void Write(string path,string text) {
   if(File.Exists(path)&&File.ReadAllText(path)==text)return;
   Directory.CreateDirectory(Path.GetDirectoryName(path));
-  if(File.Exists(path))File.Copy(path,path+".dashboard-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".bak",false);
+  // Keep config backups out of the install root (they used to pile up loose beside the file, e.g.
+  // "sousa-update-state.xml.dashboard-20261208-124036-575.bak") — one tidy folder instead.
+  if(File.Exists(path)){
+   string backupDir=Path.Combine(Path.GetDirectoryName(path),"launcher-backups","config");Directory.CreateDirectory(backupDir);
+   File.Copy(path,Path.Combine(backupDir,Path.GetFileName(path)+".dashboard-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".bak"),false);
+  }
   string temp=path+".dashboard.tmp"; File.WriteAllText(temp,text,new UTF8Encoding(false));
   if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);
  }
@@ -117,7 +134,7 @@ partial class Launcher {
   warmCard=(Border)window.FindName("WarmCard");warmBar=(ProgressBar)window.FindName("WarmBar");warmStage=(TextBlock)window.FindName("WarmStage");warmDetail=(TextBlock)window.FindName("WarmDetail");warmElapsed=(TextBlock)window.FindName("WarmElapsed");warmLatest=(TextBlock)window.FindName("WarmLatest");warmOutput=(TextBox)window.FindName("WarmOutput");
   tabs=(TabControl)window.FindName("Tabs");status=(TextBlock)window.FindName("Status");badge=(TextBlock)window.FindName("Badge");
   save=(Button)window.FindName("Save");play=(Button)window.FindName("Play");
-  ((Button)window.FindName("Browse")).Click+=(s,e)=>Guard(()=>{using(var dialog=new System.Windows.Forms.FolderBrowserDialog()){dialog.Description="Select your Larp folder (contains bin\\larp.exe)";if(dialog.ShowDialog()==System.Windows.Forms.DialogResult.OK){rootBox.Text=dialog.SelectedPath;Load();}}});
+  ((Button)window.FindName("Browse")).Click+=(s,e)=>Guard(()=>{string picked=Config.PickFolder("Select your Larp folder (contains bin\\larp.exe)",rootBox.Text);if(picked!=null){rootBox.Text=picked;Load();}});
   ((Button)window.FindName("Reload")).Click+=(s,e)=>Guard(Load);save.Click+=(s,e)=>Guard(Save);play.Click+=(s,e)=>Guard(Launch);
   rootBox.Text=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
   int index=Array.IndexOf(args,"--root");if(index>=0&&index+1<args.Length)rootBox.Text=args[index+1];
@@ -300,7 +317,7 @@ partial class Launcher {
   string env=Config.Env(launch,"LARP_PIPELINE_WAIT_MS","8");if(!env.Contains("$env:LARP_PIPELINE_WAIT_MS = '8'"))throw new Exception("Environment insert failed");
   env=Config.Env(env,"LARP_PIPELINE_WAIT_MS","16");if(env.Contains("= '8'")||Regex.Matches(env,"LARP_PIPELINE_WAIT_MS").Count!=1)throw new Exception("Environment replace failed");
   bool refused=false;try{Config.Env(launch,"LARP_TEST","';evil");}catch{refused=true;}if(!refused)throw new Exception("Unsafe environment value accepted");
-  string dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"self-test-temp");Directory.CreateDirectory(dir);string file=Path.Combine(dir,"settings.ini");File.WriteAllText(file,source);Config.Write(file,patched);if(File.ReadAllText(file)!=patched||Directory.GetFiles(dir,"*.bak").Length==0)throw new Exception("Backup test failed");
+  string dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"self-test-temp");Directory.CreateDirectory(dir);string file=Path.Combine(dir,"settings.ini");File.WriteAllText(file,source);Config.Write(file,patched);if(File.ReadAllText(file)!=patched||Directory.GetFiles(Path.Combine(dir,"launcher-backups","config"),"*.bak").Length==0)throw new Exception("Backup test failed");
   File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"self-test-result.txt"),"PASS: INI preservation and section insertion; environment insert/replace and unsafe-value rejection; backup and atomic write; warm-up output parsing, changing totals, empty catalog, and failure state.\r\n");
  }
 }

@@ -41,15 +41,35 @@ partial class Launcher {
   ButtonRow(saves,"Locate / refresh save folders",FindSaves);
   ButtonRow(saves,"Open selected save folder",()=>{string path=SelectedSave();Process.Start("explorer.exe","\""+path+"\"");});
   ButtonRow(saves,"Copy save-folder path",()=>{Clipboard.SetText(SelectedSave());status.Text="Save-folder path copied.";});
-  var export=new Button{Content="Export saves to ZIP",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,12)};export.Click+=async(s,e)=>await ExportSelectedSave();saves.Children.Add(export);
-  var import=new Button{Content="Import saves from ZIP",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,12)};import.Click+=async(s,e)=>await ImportSelectedSave();saves.Children.Add(import);
-  saves.Children.Add(new TextBlock{Text="Close the game first. Import accepts ZIPs exported by this launcher, verifies file checksums, and preserves the complete previous storage in launcher-backups. It does not convert saves between incompatible builds.",TextWrapping=TextWrapping.Wrap,Foreground=new SolidColorBrush(Color.FromRgb(232,222,240)),Margin=new Thickness(0,0,0,18)});
-  var importFolder=new Button{Content="Import save folder from another launcher",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,12)};importFolder.Click+=async(s,e)=>await ImportSaveFolder();saves.Children.Add(importFolder);
-  var importArchive=new Button{Content="Import save ZIP from another launcher",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,12)};importArchive.Click+=async(s,e)=>await ImportSaveArchive();saves.Children.Add(importArchive);
-  saves.Children.Add(new TextBlock{Text="For saves from a different launcher (Bogdy, dilih, etc.) that wasn't exported from here: pick that other launcher's save folder or ZIP directly, no manifest needed. Either one replaces this installation's saves and keeps a backup, the same as above.",TextWrapping=TextWrapping.Wrap,Foreground=new SolidColorBrush(Color.FromRgb(232,222,240))});
+  var sectionsRow=new Grid{Margin=new Thickness(0,0,0,16)};
+  sectionsRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+  sectionsRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+  var ownSection=SaveSection("This launcher's own saves",content=>{
+   var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,12)};
+   var export=new Button{Content="Export saves to ZIP",Margin=new Thickness(0,0,10,0)};export.Click+=async(s,e)=>await ExportSelectedSave();row.Children.Add(export);
+   var import=new Button{Content="Import saves from ZIP"};import.Click+=async(s,e)=>await ImportSelectedSave();row.Children.Add(import);
+   content.Children.Add(row);
+   content.Children.Add(new TextBlock{Text="Close the game first. Import only accepts ZIPs exported by this launcher's own \"Export saves to ZIP\" above (verified by checksum). The complete previous storage is preserved in launcher-backups.",TextWrapping=TextWrapping.Wrap,Foreground=new SolidColorBrush(Color.FromRgb(232,222,240))});
+  });ownSection.Margin=new Thickness(0,0,8,0);
+  var otherSection=SaveSection("From another launcher (Bogdy, dilih, etc.)",content=>{
+   var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,12)};
+   var importFolder=new Button{Content="Import save folder",Margin=new Thickness(0,0,10,0)};importFolder.Click+=async(s,e)=>await ImportSaveFolder();row.Children.Add(importFolder);
+   var importArchive=new Button{Content="Import save ZIP"};importArchive.Click+=async(s,e)=>await ImportSaveArchive();row.Children.Add(importArchive);
+   content.Children.Add(row);
+   content.Children.Add(new TextBlock{Text="Pick that other launcher's save folder (the one containing Player~, SARC####~, SettingsProfileSettings~ subfolders) or its save ZIP directly — no manifest needed either way. Your current saves here are backed up first.",TextWrapping=TextWrapping.Wrap,Foreground=new SolidColorBrush(Color.FromRgb(232,222,240))});
+  });otherSection.Margin=new Thickness(8,0,0,0);Grid.SetColumn(otherSection,1);
+  sectionsRow.Children.Add(ownSection);sectionsRow.Children.Add(otherSection);
+  saves.Children.Add(sectionsRow);
   FindSaves();TrainerPage();
  }
  string SelectedSave(){if(saveLocations.SelectedItem==null)throw new Exception("No save folder selected. Launch this runtime once to create its storage.");return (string)saveLocations.SelectedItem;}
+ // A bordered, titled group — same card look as TrainerCard — used side by side so the Saves page
+ // reads as two distinct sections instead of one long flat list of buttons.
+ Border SaveSection(string title,Action<StackPanel> body){
+  var content=new StackPanel();content.Children.Add(new TextBlock{Text=title,FontSize=18,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,12),TextWrapping=TextWrapping.Wrap});
+  body(content);
+  return new Border{Child=content,Padding=new Thickness(20),Background=new SolidColorBrush(Color.FromArgb(220,48,15,66)),CornerRadius=new CornerRadius(14)};
+ }
  void FindSaves(){saveLocations.ItemsSource=Updates.SaveFolders(root);if(saveLocations.Items.Count>0)saveLocations.SelectedIndex=0;else saveInfo.Text="No data/<title>/storage folder found in this Larp installation. Choose the correct runtime folder at the top and click Load.";}
  void DescribeSaves(){if(saveLocations.SelectedItem==null)return;string path=(string)saveLocations.SelectedItem;var files=new DirectoryInfo(path).GetFiles();saveInfo.Text=files.Length+" files at this storage root. Subfolders are included when you open it."+(files.Length>0?"\nLatest file change: "+files.Max(f=>f.LastWriteTime).ToString("g"):"")+"\n"+path;}
  void StoreUpdatePreferences(){string path=Path.Combine(root,"dashboard.ini");Config.Write(path,Config.Patch(File.Exists(path)?File.ReadAllText(path):"",new Dictionary<string,string>{{"updates/auto_check",autoCheck.IsChecked==true?"true":"false"},{"updates/experimental",experimental.IsChecked==true?"true":"false"}}));}
