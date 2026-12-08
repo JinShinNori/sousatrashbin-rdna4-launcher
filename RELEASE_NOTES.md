@@ -1,4 +1,4 @@
-# Launcher v1.1.0
+# Launcher v1.1.1
 
 **Added**
 - Cross-launcher save import on the Saves page: pick a save folder or a save ZIP straight from
