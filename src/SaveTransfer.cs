@@ -74,5 +74,81 @@ public static class SaveTransfer {
   try{Updates.RequireStopped(root);Directory.Move(payload,storage);}catch(Exception ex){string location=previous;try{if(!Directory.Exists(storage)){Directory.Move(previous,storage);location=storage;}}catch(Exception restore){throw new Exception("Import failed: "+ex.Message+"\nRestore could not finish: "+restore.Message+"\nBackup is preserved at "+previous);}throw new Exception("Import failed: "+ex.Message+"\nPrevious saves are preserved at "+location);}
   return previous;
  }
+ // The newer save layout (data/<title>/saves/<ownerId>/<guid>/<Container>~<hash>/v<N>) is shared across
+ // every Larp-descended build (Bogdy, dilih, this launcher's own), so a folder from one of those other
+ // launchers can be dropped straight in without this launcher's own export/manifest format.
+ public static List<string> ContainerSaveFolders(string root){
+  var found=new List<string>();string data=Path.Combine(root,"data");if(!Directory.Exists(data))return found;
+  foreach(string title in Directory.GetDirectories(data)){
+   if((File.GetAttributes(title)&FileAttributes.ReparsePoint)!=0)continue;string saves=Path.Combine(title,"saves");
+   if(!Directory.Exists(saves)||(File.GetAttributes(saves)&FileAttributes.ReparsePoint)!=0)continue;
+   foreach(string owner in Directory.GetDirectories(saves)){
+    if((File.GetAttributes(owner)&FileAttributes.ReparsePoint)!=0)continue;
+    foreach(string guid in Directory.GetDirectories(owner)){if((File.GetAttributes(guid)&FileAttributes.ReparsePoint)==0)found.Add(guid);}
+   }
+  }
+  return found.OrderBy(s=>s).ToList();
+ }
+ static bool LooksLikeSaveFolder(string folder){
+  return Directory.GetDirectories(folder).Select(Path.GetFileName).Any(n=>
+   n.StartsWith("Player~",StringComparison.OrdinalIgnoreCase)||n.StartsWith("SARC",StringComparison.OrdinalIgnoreCase)||n.StartsWith("SettingsProfileSettings~",StringComparison.OrdinalIgnoreCase));
+ }
+ static void CopyTree(string source,string dest){
+  if((File.GetAttributes(source)&FileAttributes.ReparsePoint)!=0)throw new Exception("Linked save folders are not supported: "+source);
+  Directory.CreateDirectory(dest);
+  foreach(string dir in Directory.GetDirectories(source))CopyTree(dir,Path.Combine(dest,Path.GetFileName(dir)));
+  foreach(string file in Directory.GetFiles(source)){
+   if((File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0)throw new Exception("Linked save files are not supported: "+file);
+   File.Copy(file,Path.Combine(dest,Path.GetFileName(file)),true);
+  }
+ }
+ static string ReplaceContainer(string root,string container,string source){
+  Updates.RequireStopped(root);
+  string path=Path.GetFullPath(container).TrimEnd(Path.DirectorySeparatorChar);
+  if(!ContainerSaveFolders(root).Any(p=>string.Equals(Path.GetFullPath(p).TrimEnd(Path.DirectorySeparatorChar),path,StringComparison.OrdinalIgnoreCase)))throw new Exception("Select a save folder found by this launcher's locator.");
+  if(string.Equals(source.TrimEnd(Path.DirectorySeparatorChar),path,StringComparison.OrdinalIgnoreCase))throw new Exception("Source and destination are the same folder.");
+  if(!LooksLikeSaveFolder(source))throw new Exception("This doesn't look like a compatible save folder (expected Player~ / SARC#### ~ / SettingsProfileSettings~ subfolders).");
+  string backup=Updates.Inside(root,"launcher-backups/save-before-import-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(backup);string previous=Updates.Inside(backup,"saves");
+  Directory.Move(path,previous);
+  try{Updates.RequireStopped(root);CopyTree(source,path);}catch(Exception ex){string location=previous;try{if(!Directory.Exists(path)){Directory.Move(previous,path);location=path;}}catch(Exception restore){throw new Exception("Import failed: "+ex.Message+"\nRestore could not finish: "+restore.Message+"\nBackup is preserved at "+previous);}throw new Exception("Import failed: "+ex.Message+"\nPrevious saves are preserved at "+location);}
+  return previous;
+ }
+ // Imports a plain save folder (no ZIP, no manifest) copied over from another Larp-descended launcher
+ // (Bogdy, dilih, etc.). Backs the current save container up first, same as Import() above.
+ public static string ImportFolder(string root,string container,string sourceFolder){
+  string source=Path.GetFullPath(sourceFolder).TrimEnd(Path.DirectorySeparatorChar);
+  if(!Directory.Exists(source))throw new Exception("Source save folder not found.");
+  if((File.GetAttributes(source)&FileAttributes.ReparsePoint)!=0)throw new Exception("Linked save folders are not supported.");
+  return ReplaceContainer(root,container,source);
+ }
+ static string FindSaveRoot(string stage){
+  var queue=new Queue<string>();queue.Enqueue(stage);
+  while(queue.Count>0){
+   string dir=queue.Dequeue();if(LooksLikeSaveFolder(dir))return dir;
+   foreach(string sub in Directory.GetDirectories(dir))queue.Enqueue(sub);
+  }
+  throw new Exception("This ZIP doesn't look like a compatible save backup (expected Player~ / SARC####~ / SettingsProfileSettings~ somewhere inside it).");
+ }
+ // Imports a plain ZIP (no manifest required) made by any other launcher's own "export saves" feature,
+ // or just a ZIP of that launcher's save folder made by hand. Looks for the save containers at the top
+ // of the ZIP or one folder in, since most launchers wrap the folder they zipped.
+ public static string ImportArchiveFolder(string root,string container,string archive){
+  string stage=Updates.Inside(root,"launcher-downloads/save-import-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(stage);
+  try{
+   using(var zip=ZipFile.OpenRead(archive)){
+    long total=0;
+    foreach(var entry in zip.Entries){
+     string full=entry.FullName.Replace('\\','/').TrimEnd('/');if(full.Length==0)continue;
+     string path=Updates.Inside(stage,full);
+     if(entry.FullName.EndsWith("/")||entry.Name.Length==0){Directory.CreateDirectory(path);continue;}
+     if(((entry.ExternalAttributes>>16)&0xF000)==0xA000||(entry.ExternalAttributes&0x400)!=0)throw new Exception("Archive links are unsupported.");
+     Directory.CreateDirectory(Path.GetDirectoryName(path));total+=entry.Length;if(entry.Length>512L*1024*1024||total>Limit)throw new Exception("This ZIP is too large to be a save backup.");
+     using(var input=entry.Open())using(var output=File.Create(path))input.CopyTo(output);
+    }
+   }
+   string source=FindSaveRoot(stage);
+   return ReplaceContainer(root,container,source);
+  }finally{try{if(Directory.Exists(stage))Directory.Delete(stage,true);}catch{}}
+ }
 }
 }

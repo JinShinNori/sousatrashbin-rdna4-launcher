@@ -12,7 +12,7 @@ This launcher brings common quality-of-life tools into one interface: checking f
 
 It makes managing your existing Larp setup easier without replacing or modifying the underlying translator.
 
-**Save transfers do not convert save formats.** Importing and exporting between builds works only when those builds use compatible saves. Import currently accepts save ZIPs exported by this launcher.
+**Save transfers do not convert save formats.** Importing and exporting between builds works only when those builds use compatible saves. Import accepts save ZIPs exported by this launcher, or a save folder/ZIP straight from another Larp-descended launcher (e.g. Bogdy, dilih), since they share the same save container layout.
 
 
 <img width="1919" height="1050" alt="image" src="https://github.com/user-attachments/assets/99bc8cf9-5451-4bf5-9647-d94f485ae9fb" />
@@ -41,6 +41,7 @@ The launcher does not include the game or Larp runtime. Close the game before ch
 - Checksum-verified runtime downloads, optional installation and backups.
 - Missing Agility SDK / SDL3 dependency detection and repair from a matching official FULL package.
 - Save-folder locator, save ZIP export/import, checksum validation and previous-storage backups.
+- Import a save folder or ZIP straight from another Larp-descended launcher (Bogdy, dilih, etc.), no manifest required.
 - Menyoo DX12 and Kerosene installation, update checks and reversible trainer uninstall.
 
 Runtime support determines which options work. The Ultimate Edition option does not include any game content or grant ownership of paid content. Runtime update checks update Larp, not the launcher itself.
@@ -71,7 +72,11 @@ Output: `src/build/SousaTrashBIN RDNA4 AMD.exe`.
 - **[Larp upstream contributors](https://github.com/larpcity/larp)** — underlying compatibility layer.
 - **[joeplenty / Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)** — optional trainer.
 - **[ACDevkit / Kerosene](https://github.com/ACDevkit/Kerosene)** — optional trainer.
+<<<<<<< HEAD
 
+=======
+- Background and logo supplied by the maintainer with permission to publish.
+>>>>>>> dc61649 (Add cross-launcher save import (folder and ZIP))
 
 Credits do not imply endorsement or an affiliation with the credited projects.
 
