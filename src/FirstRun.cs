@@ -15,7 +15,7 @@ partial class Launcher {
   firstRunMode=true;loadedConfiguration=false;tabs.Items.Clear();fields.Clear();trainerCards.Clear();autoCheck=null;updateEpoch++;
   var setup=Page("First session","Choose a console profile and your game executable, then press PLAY. Larp creates its configuration during this first session.");
   setup.Children.Add(new TextBlock{Text="Your Larp installation is ready. Let’s connect your game.",FontSize=19,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,20)});
-  var prefs=Config.Read(Path.Combine(root,"dashboard.ini"));
+  var prefs=Config.Read(Updates.State(root,"dashboard.ini"));
   console=Row(setup,"Console profile","Series X uses the higher console profile. Series S uses the lighter console profile.",new[]{"Series X","Series S"},prefs.ContainsKey("launcher/console")?prefs["launcher/console"]:"Series X");
   AddUltimateOption(setup);
   setup.Children.Add(new TextBlock{Text="Game executable",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,8,0,7)});
@@ -33,7 +33,7 @@ partial class Launcher {
   if(!ValidGame(firstGamePath.Text))throw new Exception("Choose game_scarlett_master.exe or game.exe first.");
   SaveFirstRunUltimate();
   string game=Path.GetFullPath(firstGamePath.Text);Config.Write(Path.Combine(root,"game-dir.txt"),Path.GetDirectoryName(game)+Environment.NewLine);
-  string profile=Path.Combine(root,"dashboard.ini");Config.Write(profile,Config.Patch(File.Exists(profile)?File.ReadAllText(profile):"",new Dictionary<string,string>{{"launcher/console",(string)console.SelectedItem},{"launcher/skip_intro",intro.IsChecked==true?"true":"false"}}));
+  string profile=Updates.State(root,"dashboard.ini");Config.Write(profile,Config.Patch(File.Exists(profile)?File.ReadAllText(profile):"",new Dictionary<string,string>{{"launcher/console",(string)console.SelectedItem},{"launcher/skip_intro",intro.IsChecked==true?"true":"false"}}));
   StartGameScript();status.Text="First session starting as "+console.SelectedItem+". Larp will create its configuration automatically.";
  }
  void StartGameScript(){

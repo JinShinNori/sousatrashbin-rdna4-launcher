@@ -18,7 +18,7 @@ partial class Launcher {
  void FeaturePages(){
   latestRelease=null;downloadedArchive=null;updateEpoch++;
   var page=Page("Updates","Unofficial launcher for SousaTrashBin’s AMD runtime. Downloads come directly from that repository’s GitHub releases.");
-  var prefs=Config.Read(Path.Combine(root,"dashboard.ini"));
+  var prefs=Config.Read(Updates.State(root,"dashboard.ini"));
   autoCheck=new CheckBox{Content="Check at startup and every 30 minutes while this launcher is open",IsChecked=!prefs.ContainsKey("updates/auto_check")||prefs["updates/auto_check"]=="true",Margin=new Thickness(0,0,0,12)};
   experimental=new CheckBox{Content="Include experimental / prerelease builds",IsChecked=prefs.ContainsKey("updates/experimental")&&prefs["updates/experimental"]=="true",Margin=new Thickness(0,0,0,20)};
   page.Children.Add(autoCheck);page.Children.Add(experimental);
@@ -49,7 +49,7 @@ partial class Launcher {
    var export=new Button{Content="Export saves to ZIP",Margin=new Thickness(0,0,10,0)};export.Click+=async(s,e)=>await ExportSelectedSave();row.Children.Add(export);
    var import=new Button{Content="Import saves from ZIP"};import.Click+=async(s,e)=>await ImportSelectedSave();row.Children.Add(import);
    content.Children.Add(row);
-   content.Children.Add(new TextBlock{Text="Close the game first. Import only accepts ZIPs exported by this launcher's own \"Export saves to ZIP\" above (verified by checksum). The complete previous storage is preserved in launcher-backups.",TextWrapping=TextWrapping.Wrap,Foreground=new SolidColorBrush(Color.FromRgb(232,222,240))});
+   content.Children.Add(new TextBlock{Text="Close the game first. Import only accepts ZIPs exported by this launcher's own \"Export saves to ZIP\" above (verified by checksum). The complete previous storage is preserved in the launcher's Backups folder.",TextWrapping=TextWrapping.Wrap,Foreground=new SolidColorBrush(Color.FromRgb(232,222,240))});
   });ownSection.Margin=new Thickness(0,0,8,0);
   var otherSection=SaveSection("From another launcher (Bogdy, dilih, etc.)",content=>{
    var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,12)};
@@ -72,7 +72,7 @@ partial class Launcher {
  }
  void FindSaves(){saveLocations.ItemsSource=Updates.SaveFolders(root);if(saveLocations.Items.Count>0)saveLocations.SelectedIndex=0;else saveInfo.Text="No data/<title>/storage folder found in this Larp installation. Choose the correct runtime folder at the top and click Load.";}
  void DescribeSaves(){if(saveLocations.SelectedItem==null)return;string path=(string)saveLocations.SelectedItem;var files=new DirectoryInfo(path).GetFiles();saveInfo.Text=files.Length+" files at this storage root. Subfolders are included when you open it."+(files.Length>0?"\nLatest file change: "+files.Max(f=>f.LastWriteTime).ToString("g"):"")+"\n"+path;}
- void StoreUpdatePreferences(){string path=Path.Combine(root,"dashboard.ini");Config.Write(path,Config.Patch(File.Exists(path)?File.ReadAllText(path):"",new Dictionary<string,string>{{"updates/auto_check",autoCheck.IsChecked==true?"true":"false"},{"updates/experimental",experimental.IsChecked==true?"true":"false"}}));}
+ void StoreUpdatePreferences(){string path=Updates.State(root,"dashboard.ini");Config.Write(path,Config.Patch(File.Exists(path)?File.ReadAllText(path):"",new Dictionary<string,string>{{"updates/auto_check",autoCheck.IsChecked==true?"true":"false"},{"updates/experimental",experimental.IsChecked==true?"true":"false"}}));}
  void InitUpdateChecks(string[] args){
   window.Closing+=(s,e)=>{if(updateOperation){e.Cancel=true;MessageBox.Show(window,"Wait for the current operation to finish before closing.","Update in progress");}};
   window.Closed+=(s,e)=>{if(updateTray!=null)updateTray.Dispose();};

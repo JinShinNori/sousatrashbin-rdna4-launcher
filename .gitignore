@@ -14,3 +14,6 @@ launcher-backups/
 game-dir.txt
 dashboard.ini
 .env
+src/build*/
+src-backup-pre-home/
+src/*.bak

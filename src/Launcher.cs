@@ -65,13 +65,14 @@ public static class Config {
    }
   }
  }
+ public static string BackupRoot;
  public static void Write(string path,string text) {
   if(File.Exists(path)&&File.ReadAllText(path)==text)return;
   Directory.CreateDirectory(Path.GetDirectoryName(path));
   // Keep config backups out of the install root (they used to pile up loose beside the file, e.g.
   // "sousa-update-state.xml.dashboard-20261208-124036-575.bak") — one tidy folder instead.
   if(File.Exists(path)){
-   string backupDir=Path.Combine(Path.GetDirectoryName(path),"launcher-backups","config");Directory.CreateDirectory(backupDir);
+   string backupDir=BackupRoot??Path.Combine(Path.GetDirectoryName(path),"launcher-backups","config");Directory.CreateDirectory(backupDir);
    File.Copy(path,Path.Combine(backupDir,Path.GetFileName(path)+".dashboard-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".bak"),false);
   }
   string temp=path+".dashboard.tmp"; File.WriteAllText(temp,text,new UTF8Encoding(false));
@@ -178,10 +179,23 @@ partial class Launcher {
   parent.Children.Add(new Border{Child=grid,Padding=new Thickness(16),Margin=new Thickness(0,0,0,10),CornerRadius=new CornerRadius(12),Background=new SolidColorBrush(Color.FromArgb(220,48,15,66)),BorderBrush=new SolidColorBrush(Color.FromRgb(43,37,55)),BorderThickness=new Thickness(1)});return box;
  }
  void ButtonRow(StackPanel parent,string label,Action action){var b=new Button{Content=label,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,12)};b.Click+=(s,e)=>Guard(action);parent.Children.Add(b);}
+ StackPanel Branch(StackPanel page,string key,Dictionary<string,StackPanel> made){
+  string k=key.ToLowerInvariant(),name=
+   k.Contains("shadow")?"Shadows":
+   k.Contains("reflect")||k.Contains("water")||k.Contains("mirror")||k.Contains("ssr")||k.StartsWith("rt_")||k.Contains("bvh")?"Reflections, Water & Ray Tracing":
+   k.Contains("texture")||k.Contains("decoration")||k.Contains("mip")?"Textures":
+   k.Contains("light")||k.Contains("volumetric")||k.Contains("illumination")||k.Contains("timecycle")||k.Contains("lens")||k.Contains("exposure")||k.Contains("gamma")?"Lighting & Atmosphere":
+   k.Contains("lod")||k.Contains("distance")||k.Contains("tree")||k.Contains("grass")||k.Contains("imposter")||k.Contains("cull")||k.Contains("vehicle")||k.Contains("people")||k.Contains("hair")||k.Contains("fur")?"Detail & Draw Distance":
+   k.Contains("blur")||k.Contains("taa")||k.Contains("sharpen")||k.Contains("scaling")||k.Contains("sync")||k.Contains("particle")||k.Contains("decal")||k.Contains("tessellation")||k.Contains("pom")||k.Contains("vrs")||k.Contains("msaa")?"Image & Effects":"Other";
+  string id=page.GetHashCode()+"/"+name;
+  StackPanel g;if(!made.TryGetValue(id,out g)){g=Group(page,name,false);made[id]=g;}
+  return g;
+ }
+ StackPanel Group(StackPanel parent,string title,bool expanded){var inner=new StackPanel{Margin=new Thickness(4,8,4,4)};parent.Children.Add(new Expander{Header=title,IsExpanded=expanded,Foreground=Brushes.White,FontSize=16,FontWeight=FontWeights.SemiBold,Content=inner,Margin=new Thickness(0,0,0,16)});return inner;}
  void Load(){
   if(busy)throw new Exception("Wait for the current task to finish.");
   firstRunMode=false;loadedConfiguration=false;save.IsEnabled=play.IsEnabled=false;((ContentControl)window.FindName("IntroHost")).Content=null;bannerUpdate=null;
-  root=Config.ResolveRoot(rootBox.Text);rootBox.Text=root;
+  root=Config.ResolveRoot(rootBox.Text);rootBox.Text=root;Updates.Tidy(root);Config.BackupRoot=Path.Combine(root,Updates.Home,"Backups","config");
   if(!File.Exists(Path.Combine(root,"bin","larp.exe")))throw new Exception("Select the Larp folder containing bin\\larp.exe.");
   if(!File.Exists(Path.Combine(root,"bin","launch.ps1")))throw new Exception("Missing bin\\launch.ps1.");
   if(!File.Exists(Settings)){PrepareFirstRun();return;}
@@ -190,40 +204,104 @@ partial class Launcher {
   foreach(Match m in Regex.Matches(launch,@"(?m)^\s*\$env:(LARP_\w+)\s*=\s*'([^']*)'"))launchEnv[m.Groups[1].Value]=m.Groups[2].Value;
   var home=Page("Play","Everything for your next session, in one place.");
   home.Children.Clear();
-  var profile=Config.Read(Path.Combine(root,"dashboard.ini"));
+  var profile=Config.Read(Updates.State(root,"dashboard.ini"));
   BuildReferenceDashboard(home,ini,profile);
-  var ultimatePanel=new StackPanel();AddUltimateOption(ultimatePanel);home.Children.Add(Glass(ultimatePanel));
+  var warmPanel=new DockPanel();
+  var warmButton=new Button{Content="Pre-Warm Now",FontSize=13,Padding=new Thickness(14,5,14,5),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0)};warmButton.Click+=(s,e)=>Guard(()=>Warm(true));DockPanel.SetDock(warmButton,Dock.Right);warmPanel.Children.Add(warmButton);
+  var warmText=new StackPanel{VerticalAlignment=VerticalAlignment.Center};warmText.Children.Add(new TextBlock{Text="Pre-Warm Shaders + Pipelines",Foreground=Brushes.White,FontSize=15,FontWeight=FontWeights.SemiBold});
+  warmText.Children.Add(new TextBlock{Text="Run once after installing or updating (5-12 min). Fewer stutters and no long first load.",Foreground=new SolidColorBrush(Color.FromRgb(232,222,240)),TextWrapping=TextWrapping.Wrap,FontSize=12});warmPanel.Children.Add(warmText);
+  var ultimatePanel=new StackPanel{VerticalAlignment=VerticalAlignment.Center};AddUltimateOption(ultimatePanel);
+  var rrPanel=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+  bool rrOn=launchEnv.ContainsKey("LARP_FSR_RR")&&launchEnv["LARP_FSR_RR"]=="1";
+  var rrBox=new CheckBox{Content="AMD FSR Ray Regeneration",IsChecked=rrOn,FontSize=14,Margin=new Thickness(0,0,0,6)};
+  rrPanel.Children.Add(rrBox);
+  rrPanel.Children.Add(new TextBlock{Text="Sharper reflections on cars, glass and wet roads (AMD AI, RX 9000). Experimental - untick if it crashes. Default: off. Saves instantly, applies next launch.",TextWrapping=TextWrapping.Wrap,FontSize=12,Foreground=new SolidColorBrush(Color.FromRgb(232,222,240))});
+  RoutedEventHandler rrChanged=(s2,e2)=>Guard(()=>{RequireIdle();string script=Path.Combine(root,"bin","launch.ps1");string v=rrBox.IsChecked==true?"1":"0";Config.Write(script,Config.Env(File.ReadAllText(script),"LARP_FSR_RR",v));launchEnv["LARP_FSR_RR"]=v;var f=fields.FirstOrDefault(x=>x.Key=="LARP_FSR_RR");if(f!=null){f.Initial=v;f.Box.SelectedItem=v;}status.Text="Ray Regeneration "+(v=="1"?"on":"off")+" - applies on the next launch.";});
+  rrBox.Checked+=rrChanged;rrBox.Unchecked+=rrChanged;
+  var rrSettings=new StackPanel{Margin=new Thickness(0,4,0,0)};
+  var rrClip=new Border{Child=rrSettings,Height=0,ClipToBounds=true,Opacity=0};
+  var rrToggle=new TextBlock{Text="▸  Settings (click to open)",FontSize=12.5,FontWeight=FontWeights.SemiBold,Cursor=System.Windows.Input.Cursors.Hand,Margin=new Thickness(0,8,0,0),Foreground=new SolidColorBrush(Color.FromRgb(255,190,230))};
+  bool rrOpen=false;
+  rrToggle.MouseLeftButtonUp+=(s4,e4)=>{rrOpen=!rrOpen;rrToggle.Text=rrOpen?"▾  Settings (click to close)":"▸  Settings (click to open)";
+   rrSettings.Measure(new Size(rrClip.ActualWidth>0?rrClip.ActualWidth:300,double.PositiveInfinity));double full=rrSettings.DesiredSize.Height;double from=rrClip.ActualHeight;
+   var ease=new System.Windows.Media.Animation.CubicEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseInOut};var dur=new Duration(TimeSpan.FromMilliseconds(260));
+   var h=new System.Windows.Media.Animation.DoubleAnimation(from,rrOpen?full:0,dur){EasingFunction=ease};
+   if(rrOpen)h.Completed+=(s5,e5)=>{if(rrOpen){rrClip.BeginAnimation(FrameworkElement.HeightProperty,null);rrClip.Height=double.NaN;}};
+   else{rrClip.BeginAnimation(FrameworkElement.HeightProperty,null);rrClip.Height=from;}
+   rrClip.BeginAnimation(FrameworkElement.HeightProperty,h);
+   rrClip.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(rrOpen?1:0,dur){EasingFunction=ease});};
+  rrPanel.Children.Add(rrToggle);rrPanel.Children.Add(rrClip);
+  Action<string,string,string[],string,Action<string>> quick=(label,current,choices,tip,write)=>{var row=new DockPanel{Margin=new Thickness(0,6,0,0)};var lbl=new TextBlock{Text=label,FontSize=12.5,Width=130,VerticalAlignment=VerticalAlignment.Center,ToolTip=tip};row.Children.Add(lbl);var cb=new ComboBox{ItemsSource=choices,SelectedItem=choices.Contains(current)?current:choices[0],MinHeight=28,FontSize=12,ToolTip=tip};cb.SelectionChanged+=(s3,e3)=>Guard(()=>{RequireIdle();write((string)cb.SelectedItem);});row.Children.Add(cb);rrSettings.Children.Add(row);rrSettings.Children.Add(new TextBlock{Text=tip,TextWrapping=TextWrapping.Wrap,FontSize=11.5,Opacity=0.8,Margin=new Thickness(0,2,0,0)});};
+  Action<string,string> syncField=(key,v)=>{var f=fields.FirstOrDefault(x=>x.Key==key);if(f!=null){f.Initial=v;f.Box.SelectedItem=v;}};
+  string scaleNow=options.ContainsKey("/upscaler_scale")?options["/upscaler_scale"]:"default";
+  quick("Render scale",scaleNow,new[]{"default","1.0","0.77","0.667"},"How big the game draws the picture before FSR stretches it to your screen. Reflections and shadows are drawn at this size too, so it decides how sharp they are. 1.0 = full size: sharpest, slowest. 0.77 = good balance. 0.667 = Quality mode (blurrier reflections). Default: default (follows the Upscaler mode).",v=>{string op=Path.Combine(root,"options.ini");Config.Write(op,Config.Patch(File.Exists(op)?File.ReadAllText(op):"",new Dictionary<string,string>{{"/upscaler_scale",v}}));syncField("/upscaler_scale",v);status.Text="Render scale "+v+" - applies on the next launch.";});
+  string stabNow=launchEnv.ContainsKey("LARP_FSR_RR_STABILITY")?launchEnv["LARP_FSR_RR_STABILITY"]:"0.5";
+  quick("Motion stability",stabNow,new[]{"0","0.25","0.5","0.75","1"},"How reflections behave while you move. Lower = no ghost trail but blurry in motion. Higher = sharp but they lag behind the camera. Default: 0.5.",v=>{string script=Path.Combine(root,"bin","launch.ps1");Config.Write(script,Config.Env(File.ReadAllText(script),"LARP_FSR_RR_STABILITY",v));launchEnv["LARP_FSR_RR_STABILITY"]=v;syncField("LARP_FSR_RR_STABILITY",v);status.Text="Motion stability "+v+" - applies on the next launch.";});
+  string roughNow=launchEnv.ContainsKey("LARP_FSR_RR_ROUGH_SCALE")?launchEnv["LARP_FSR_RR_ROUGH_SCALE"]:"0.5";
+  quick("Glossy filter width",roughNow,new[]{"0.1","0.25","0.5","0.75","1"},"How much the denoiser smooths shiny surfaces (car paint, glass). Lower = sharper, more detailed reflections but a bit grainier. Higher = smoother but softer. Default: 0.5.",v=>{string script=Path.Combine(root,"bin","launch.ps1");Config.Write(script,Config.Env(File.ReadAllText(script),"LARP_FSR_RR_ROUGH_SCALE",v));launchEnv["LARP_FSR_RR_ROUGH_SCALE"]=v;syncField("LARP_FSR_RR_ROUGH_SCALE",v);status.Text="Glossy filter width "+v+" - applies on the next launch.";});
+  var bottomRow=new Grid();for(int c=0;c<3;c++)bottomRow.ColumnDefinitions.Add(new ColumnDefinition());
+  var cardA=Glass(ultimatePanel);var cardB=Glass(rrPanel);var cardC=Glass(warmPanel);int col=0;
+  foreach(var card in new[]{cardA,cardB,cardC}){card.VerticalAlignment=VerticalAlignment.Top;Grid.SetColumn(card,col++);bottomRow.Children.Add(card);}
+  // the side cards match the RR card's closed height, and keep it while its settings open
+  cardB.Loaded+=(s6,e6)=>{double h0=Math.Max(cardB.ActualHeight,Math.Max(cardA.ActualHeight,cardC.ActualHeight));cardA.Height=h0;cardC.Height=h0;cardB.MinHeight=h0;};home.Children.Add(bottomRow);
   var setupPage=Page("First Time Setup","Connect your game and review the first-time instructions.");
   setupPage.Children.Add(SetupGuide(true));
   ButtonRow(setupPage,"Select game executable",()=>{RequireIdle();using(var dialog=new System.Windows.Forms.OpenFileDialog{Filter="Game executable|game_scarlett_master.exe;game.exe",Title="Locate your existing game executable"}){if(dialog.ShowDialog()==System.Windows.Forms.DialogResult.OK){Config.Write(Path.Combine(root,"game-dir.txt"),Path.GetDirectoryName(dialog.FileName)+Environment.NewLine);status.Text="Game folder updated.";}}});
-  var display=Page("Display & FSR","Output, upscaling, frame generation and image settings. FSR supports 2x; MVFG supports up to 4x.");
+  var display=Page("Display & FSR","Output, upscaling, frame generation and image settings. FSR supports 2x; MVFG and XeSS's own frame generation support up to 4x.");
+  var basicGroup=Group(display,"Basic Settings",true);
+  var advancedGroup=Group(display,"Advanced Settings",false);
+  var fsrGroup=Group(display,"AMD FSR",false);
+  var rrGroup=Group(display,"AMD FSR Ray Regeneration (RX 9000, experimental)",false);
+  var hudGroup=Group(display,"HUD Settings",false);
+  var xessGroup=Group(display,"Intel XESS",false);
+  var exposureSlot=new StackPanel();
+  var basicKeys=new HashSet<string>(new[]{"resolution","upscaler"});var fsrKeys=new HashSet<string>(new[]{"upscaler_mode","upscaler_sharpening"});var hudKeys=new HashSet<string>(new[]{"hud_scale","hud_placement"});
+  var advancedKeys=new HashSet<string>(new[]{"frame_generation","frame_generator","antilag2"});
   var graphics=Page("Graphics","Options Larp exposes on its Picture page. Select default to let the game choose.");
   var controls=Page("Controls","Input and prompt settings. Custom keyboard bindings can be edited in controls.ini.");
   var runtime=Page("Runtime","Changes here are applied to launch.ps1 and options.ini with backups. Your other launcher switches are preserved.");
   var advanced=Page("Experimental","These are the same untested engine settings exposed by Larp's Untested page. The game may reject or override them. Changes require a relaunch from this launcher.");
   var displayKeys=new HashSet<string>(new[]{"resolution","upscaler","upscaler_mode","upscaler_sharpening","frame_generation","frame_generator","reflex","antilag2","exposure","hud_scale","hud_placement"});
+  var branches=new Dictionary<string,StackPanel>();
   foreach(var el in XDocument.Parse(Resource("settings.xml")).Root.Elements("setting")) {
    string key=(string)el.Attribute("key"),section=(string)el.Attribute("section"),full=section+"/"+key;
-   if(key=="frame_rate"||section=="layer")continue;
-   StackPanel page=section=="untested"?advanced:section=="controls"?controls:displayKeys.Contains(key)?display:graphics;
+   if(key=="frame_rate"||key=="reflex"||section=="layer")continue;
+   StackPanel page=section=="untested"?Branch(advanced,key,branches):section=="controls"?controls:key=="exposure"?exposureSlot:basicKeys.Contains(key)?basicGroup:fsrKeys.Contains(key)?fsrGroup:hudKeys.Contains(key)?hudGroup:advancedKeys.Contains(key)?advancedGroup:displayKeys.Contains(key)?display:Branch(graphics,key,branches);
    string current=ini.ContainsKey(full)?ini[full]:"default";
    var box=Row(page,(string)el.Attribute("label"),(string)el.Attribute("description"),el.Elements("choice").Select(x=>x.Value),current);
    fields.Add(new Field{Key=full,Initial=current,Box=box});
+   if(full=="picture/upscaler")box.SelectionChanged+=async(s,e)=>{if((string)box.SelectedItem=="xess")await PromptXessInstallIfMissing();};
   }
   AddRuntime(runtime,"Pipeline wait budget (ms)","Limits eligible pipeline waits; not a global frame-time cap. 0 keeps Larp's default waiting behavior.","LARP_PIPELINE_WAIT_MS",new[]{"0","4","8","12","16","33","50"},"0");
-  AddRuntime(display,"Window mode","Borderless fills your desktop display; windowed keeps a normal window.","LARP_DISPLAY_MODE",new[]{"borderless","windowed"},"windowed");
+  AddRuntime(basicGroup,"Window mode","Borderless fills your desktop display; windowed keeps a normal window.","LARP_DISPLAY_MODE",new[]{"borderless","windowed"},"windowed");
+  AddRuntime(advancedGroup,"Native output size (forces the Resolution above)","Only touch this if your Resolution choice above isn't actually changing anything in-game. By default Windows tells the game what size to render at, and your Resolution pick gets silently ignored if Windows disagrees (common after a reboot). Pick your real resolution here to force it. 'auto' = leave this alone, go back to the old behavior.","LARP_NATIVE_OUTPUT",new[]{"auto","3840x2160","3440x1440","2560x1440","1920x1080","1664x936","1280x720"},"auto");
+  AddOption(fsrGroup,"Render scale override","What it does: sets how big the game draws each frame before FSR stretches it to your screen. 1.0 = full resolution (e.g. 2560x1440): sharpest picture, sharpest reflections and shadows, but the lowest FPS. 0.77 = a good middle ground. 0.667 = same as Quality mode (at 1440p that is only 1920x1088). Lower = more FPS but softer. Why it matters: the game draws reflections and some shadows at this lower size, so a low render scale makes them blurry or jagged even if the rest looks fine. Works together with Ray Regeneration below: RR cleans up reflections, but it can only work with the detail it is given, so RR + 1.0 (or 0.77) looks best. default = follow the Upscaler mode above.","upscaler_scale",new[]{"default","1.0","0.77","0.667","0.58","0.5"},options,"default");
+  AddRuntime(fsrGroup,"FSR frame generation version","4.0.2 = newest, cleanest (default). 3.1.6 = older and softer in motion, but it has the fixes for smearing behind your car and at screen edges.","LARP_FSR_FG_VERSION",new[]{"4.0.2","3.1.6"},"4.0.2");
+  advancedGroup.Children.Add(exposureSlot);
   AddRuntime(controls,"Button prompts","Keyboard, Xbox, PlayStation, or automatic prompts.","LARP_PROMPTS",new[]{"auto","keys","xbox","playstation"},"auto");
   AddRuntime(controls,"Input mode","Auto allows controller and keyboard; pad selects the controller path.","LARP_CONTROLS",new[]{"auto","mnk","pad"},"auto");
   AddRuntime(runtime,"Show performance overlay at startup","F9 can still toggle the overlay during play.","LARP_PERF_OVERLAY",new[]{"0","1"},"0");
-  AddOption(display,"Frame cap","This package's launch script accepts 30, 40 or 60 and overrides settings.ini.","frame_rate",new[]{"30","40","60"},options,"60");
-  AddOption(runtime,"Streaming budget (MB)","Default uses the game's own budget. Lower budgets can reduce texture quality.","stream_budget",new[]{"default","2000","3000","4000","5000","6000"},options,"default");
+  AddOption(basicGroup,"Frame cap","This package's launch script accepts 30, 40 or 60 and overrides settings.ini.","frame_rate",new[]{"30","40","60"},options,"60");
+  runtime.Children.Add(new TextBlock{Text="Streaming budget: leave on default. The engine only accepts a value BELOW the game's own budget (about 6236 MB), so anything higher does nothing. Lower it (e.g. 4000-5000) only on an 8 GB card that runs out of VRAM.",Foreground=new SolidColorBrush(Color.FromRgb(200,185,215)),TextWrapping=TextWrapping.Wrap,FontSize=13,FontStyle=FontStyles.Italic,Margin=new Thickness(0,0,0,10)});
+  AddOption(runtime,"Streaming budget (MB)","Default uses the game's own budget. Lower budgets can reduce texture quality.","stream_budget",new[]{"default","3000","4000","5000","6000"},options,"default");
   ButtonRow(controls,"Open keyboard bindings",()=>OpenFile(Path.Combine(root,"controls.ini")));
   var tools=Page("Tools","Warm the existing cache, inspect logs, or open configuration folders. Cache warming does not discover every pipeline in the world.");
   ButtonRow(tools,"Warm recorded pipelines",()=>Warm(false));
   ButtonRow(tools,"Scan shaders + warm pipelines",()=>Warm(true));
   tools.Children.Add(new TextBlock{Text="Shader scanning reads the configured game folder. This runtime reports shader totals only after the scan; pipeline progress follows when available.",TextWrapping=TextWrapping.Wrap,Foreground=new SolidColorBrush(Color.FromRgb(232,222,240)),Margin=new Thickness(0,0,0,14)});
   ButtonRow(tools,"Open cache folder",()=>OpenFolder("cache"));ButtonRow(tools,"Open save storage",()=>OpenFolder(Path.Combine("data","7952987A","storage")));
-  ButtonRow(tools,"Open logs folder",()=>OpenFolder("logs"));ButtonRow(tools,"Open settings.ini",()=>OpenFile(Settings));
+  ButtonRow(tools,"Open logs folder",()=>OpenFolder("logs"));
+  ButtonRow(tools,"Open launcher folder (backups, downloads, state)",()=>{Updates.HomeDir(root,"Backups");OpenFolder(Updates.Home);});
+  ButtonRow(tools,"Delete launcher backups",()=>{RequireIdle();string dir=Path.Combine(root,Updates.Home,"Backups");if(!Directory.Exists(dir)||Directory.GetFileSystemEntries(dir).Length==0){MessageBox.Show(window,"There are no backups to delete.","Delete backups");return;}long bytes=new DirectoryInfo(dir).GetFiles("*",SearchOption.AllDirectories).Sum(f=>f.Length);if(MessageBox.Show(window,"Permanently delete every backup in "+dir+" ("+(bytes/1048576.0).ToString("0.0")+" MB)? Your game, saves, settings and shader cache are not touched. This can't be undone.","Delete backups",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;Directory.Delete(dir,true);Directory.CreateDirectory(dir);status.Text="Backups deleted ("+(bytes/1048576.0).ToString("0.0")+" MB freed).";});ButtonRow(tools,"Open settings.ini",()=>OpenFile(Settings));
+  rrGroup.Children.Add(new TextBlock{Text="What it does: replaces the game's own reflection clean-up with AMD's AI denoiser, so reflections on car paint, glass and wet roads come out sharper and less noisy. RX 9000 cards only. Tip: RR works on the reflections at the game's render size, so pair it with a higher Render scale override (1.0 or 0.77, in AMD FSR above) for the best result. At low render scale, reflections stay soft even with RR on, which is why some people 'can't see the difference'. Still being tuned by Sousa: in motion reflections can trail a little or go soft (see Motion stability). Turn it off again if something looks wrong.",Foreground=new SolidColorBrush(Color.FromRgb(200,185,215)),TextWrapping=TextWrapping.Wrap,FontSize=13,Margin=new Thickness(0,0,0,10)});
+  AddRuntime(rrGroup,"Ray Regeneration","1 = on, 0 = off (game's own reflections).","LARP_FSR_RR",new[]{"0","1"},"0");
+  AddRuntime(rrGroup,"Motion stability","0 = no trailing but blurry while moving, 1 = sharp but lags behind the camera. 0.5 is the middle.","LARP_FSR_RR_STABILITY",new[]{"0","0.25","0.5","0.75","1"},"0.5");
+  AddRuntime(rrGroup,"Glossy filter width","Lower = sharper reflections on glossy paint and glass (more noise); higher = smoother.","LARP_FSR_RR_ROUGH_SCALE",new[]{"0.1","0.25","0.5","0.75","1"},"0.5");
+  AddRuntime(rrGroup,"Sharper denoiser","1 = Sousa's sharper defaults, 0 = AMD's.","LARP_FSR_RR_SHARP",new[]{"0","1"},"1");
+  AddRuntime(rrGroup,"Side-by-side compare","1 = game's reflections on the left half, Ray Regeneration on the right. For testing only.","LARP_FSR_RR_SPLIT",new[]{"0","1"},"0");
+  xessGroup.Children.Add(new TextBlock{Text="How to use XeSS: in Basic Settings set Upscaler = xess. For XeSS frame generation, in Advanced Settings set Frame generator = xess and Frame generation = 2x (smoothest/cleanest), 3x or 4x. The XeSS files already ship with Sousa's build 4 - nothing to install.",Foreground=new SolidColorBrush(Color.FromRgb(200,185,215)),TextWrapping=TextWrapping.Wrap,FontSize=13,Margin=new Thickness(0,0,0,10)});
+  AddXessOption(xessGroup);
+  ButtonRow(xessGroup,"Open XeSS DLL folder",()=>{Directory.CreateDirectory(Path.Combine(root,"bin","xess"));OpenFolder(Path.Combine("bin","xess"));});
   ButtonRow(tools,"Show active FSR log lines",()=>{var log=Path.Combine(root,"logs","play.log.err");if(!File.Exists(log))log=Path.Combine(root,"logs","play.log");var lines=File.ReadAllLines(log).Where(l=>l.Contains("FSR:")||l.Contains("context made")||l.Contains("FSR at the start")).ToArray();MessageBox.Show(window,lines.Length==0?"No matching runtime lines yet.":string.Join("\n",lines.Skip(Math.Max(0,lines.Length-10))),"FSR runtime log");});
   FeaturePages();
   loadedConfiguration=true;tabs.SelectedIndex=0;status.Text="Loaded current settings. Save changes before launching.";Refresh();
@@ -232,7 +310,9 @@ partial class Launcher {
   Func<string,string> val=k=>ini.ContainsKey("picture/"+k)?ini["picture/"+k]:"default";
   string dll=Path.Combine(root,"bin","fsr","amd_fidelityfx_upscaler_dx12.dll");
   string fsr=File.Exists(dll)?"FSR runtime installed: "+FileVersionInfo.GetVersionInfo(dll).FileVersion:"FSR DLL missing";
-  return val("resolution")+"  /  "+val("upscaler").ToUpperInvariant()+" "+val("upscaler_mode")+"\nFrame generation: "+val("frame_generator")+" "+val("frame_generation")+"\n"+fsr;
+  string xessDll=Path.Combine(root,"bin","xess","libxess.dll");
+  string xess=File.Exists(xessDll)?"XeSS runtime installed: "+FileVersionInfo.GetVersionInfo(xessDll).FileVersion:"XeSS DLLs missing (bin\\xess)";
+  return val("resolution")+"  /  "+val("upscaler").ToUpperInvariant()+" "+val("upscaler_mode")+"\nFrame generation: "+val("frame_generator")+" "+val("frame_generation")+"\n"+fsr+"\n"+xess;
  }
  void AddRuntime(StackPanel page,string label,string desc,string key,string[] choices,string fallback){string value=launchEnv.ContainsKey(key)?launchEnv[key]:fallback;fields.Add(new Field{Key=key,Initial=value,Runtime=true,Box=Row(page,label,desc,choices,value)});}
  void AddOption(StackPanel page,string label,string desc,string key,string[] choices,Dictionary<string,string> options,string fallback){string value=options.ContainsKey("/"+key)?options["/"+key]:fallback;fields.Add(new Field{Key="/"+key,Initial=value,Option=true,Box=Row(page,label,desc,choices,value)});}
@@ -251,7 +331,7 @@ partial class Launcher {
   if(updates.Count>0)Config.Write(Settings,next);if(optUpdates.Count>0)Config.Write(optPath,nextOpt);
   if(changes.Any(f=>f.Runtime)||ultimateChanged)Config.Write(launchPath,launch);
   if(ultimateChanged)ultimateInitial=ultimate.IsChecked==true;
-  string profilePath=Path.Combine(root,"dashboard.ini");string profile=File.Exists(profilePath)?File.ReadAllText(profilePath):"";
+  string profilePath=Updates.State(root,"dashboard.ini");string profile=File.Exists(profilePath)?File.ReadAllText(profilePath):"";
   Config.Write(profilePath,Config.Patch(profile,new Dictionary<string,string>{{"launcher/console",(string)console.SelectedItem},{"launcher/skip_intro",intro.IsChecked==true?"true":"false"}}));
   foreach(var f in changes)f.Initial=(string)f.Box.SelectedItem;
   summary.Text=Summary(Config.Read(Settings));status.Text=changes.Count==0&&!ultimateChanged?"No changes to save.":"Saved "+(changes.Count+(ultimateChanged?1:0))+" settings. Backups are beside changed files.";
@@ -267,7 +347,7 @@ partial class Launcher {
   RequireIdle();if(UltimateChanged||fields.Any(f=>(string)f.Box.SelectedItem!=f.Initial))throw new Exception("Save settings before warming the cache.");
   string args="prewarm";
   if(scan){string file=Path.Combine(root,"game-dir.txt");if(!File.Exists(file))throw new Exception("Choose the game executable on the Play page first.");string game=File.ReadAllText(file).Trim().Trim('"');if(!Directory.Exists(game))throw new Exception("Configured game folder does not exist.");args+=" --scan \""+game+"\"";}
-  BeginWarm(scan);Start(Path.Combine(root,"bin","larp.exe"),args,true);status.Text="Cache warm-up running. Live progress is below; output is also saved to logs/dashboard-prewarm.log.";
+  BeginWarm(scan);Start(Path.Combine(root,"bin","larp.exe"),args,true);status.Text="Cache warm-up running. Live progress is below; output is also saved to "+Updates.Home+"/Logs/prewarm.log.";
  }
  void BeginWarm(bool scan){warmProgress=new WarmProgress();warmProgress.Begin(scan);warmLines.Clear();warmOutput.Clear();warmClock.Restart();warmCard.Visibility=Visibility.Visible;RenderWarm();}
  void ReceiveWarm(string line){warmProgress.Accept(line);warmLines.Enqueue(line);while(warmLines.Count>80)warmLines.Dequeue();warmOutput.Text=string.Join("\r\n",warmLines);warmOutput.ScrollToEnd();RenderWarm();}
@@ -293,7 +373,7 @@ partial class Launcher {
   if(warm){foreach(string key in info.EnvironmentVariables.Keys.Cast<string>().Where(k=>k.StartsWith("LARP_")).ToArray())info.EnvironmentVariables.Remove(key);foreach(Match m in Regex.Matches(File.ReadAllText(Path.Combine(root,"bin","launch.ps1")),@"(?m)^\s*\$env:(LARP_\w+)\s*=\s*'([^']*)'"))info.EnvironmentVariables[m.Groups[1].Value]=m.Groups[2].Value;info.EnvironmentVariables["LARP_CACHE_DIR"]=Path.Combine(root,"cache");info.EnvironmentVariables["LARP_DATA_DIR"]=Path.Combine(root,"data");info.EnvironmentVariables["LARP_FSR_PATH"]=Path.Combine(root,"bin","fsr");info.EnvironmentVariables["LARP_DLSS_PATH"]=Path.Combine(root,"bin","dlss");info.RedirectStandardOutput=info.RedirectStandardError=true;}
   var process=new Process{StartInfo=info,EnableRaisingEvents=false};child=process;StreamWriter writer=null;object logLock=new object();
   if(warm){
-   Directory.CreateDirectory(Path.Combine(root,"logs"));writer=new StreamWriter(Path.Combine(root,"logs","dashboard-prewarm.log"),false){AutoFlush=true};
+   writer=new StreamWriter(Path.Combine(Updates.HomeDir(root,"Logs"),"prewarm.log"),false){AutoFlush=true};
    DataReceivedEventHandler output=(s,e)=>{if(e.Data!=null){lock(logLock){writer.WriteLine(e.Data);window.Dispatcher.BeginInvoke(new Action(()=>ReceiveWarm(e.Data)));}}};
    process.OutputDataReceived+=output;process.ErrorDataReceived+=output;
   }
@@ -317,7 +397,7 @@ partial class Launcher {
   string env=Config.Env(launch,"LARP_PIPELINE_WAIT_MS","8");if(!env.Contains("$env:LARP_PIPELINE_WAIT_MS = '8'"))throw new Exception("Environment insert failed");
   env=Config.Env(env,"LARP_PIPELINE_WAIT_MS","16");if(env.Contains("= '8'")||Regex.Matches(env,"LARP_PIPELINE_WAIT_MS").Count!=1)throw new Exception("Environment replace failed");
   bool refused=false;try{Config.Env(launch,"LARP_TEST","';evil");}catch{refused=true;}if(!refused)throw new Exception("Unsafe environment value accepted");
-  string dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"self-test-temp");Directory.CreateDirectory(dir);string file=Path.Combine(dir,"settings.ini");File.WriteAllText(file,source);Config.Write(file,patched);if(File.ReadAllText(file)!=patched||Directory.GetFiles(Path.Combine(dir,"launcher-backups","config"),"*.bak").Length==0)throw new Exception("Backup test failed");
+  string dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"self-test-temp");Directory.CreateDirectory(dir);string file=Path.Combine(dir,"settings.ini");File.WriteAllText(file,source);var keepBackupRoot=Config.BackupRoot;Config.BackupRoot=null;Config.Write(file,patched);Config.BackupRoot=keepBackupRoot;if(File.ReadAllText(file)!=patched||Directory.GetFiles(Path.Combine(dir,"launcher-backups","config"),"*.bak").Length==0)throw new Exception("Backup test failed");
   File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"self-test-result.txt"),"PASS: INI preservation and section insertion; environment insert/replace and unsafe-value rejection; backup and atomic write; warm-up output parsing, changing totals, empty catalog, and failure state.\r\n");
  }
 }

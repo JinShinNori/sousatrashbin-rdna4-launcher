@@ -25,10 +25,10 @@ public static partial class Trainers {
  }
  public static Task<string> Download(string root,string id,Release release,Action<int,string> progress){return Updates.DownloadVerified(root,release,progress,url=>Trusted(id,url));}
  public static string Version(string root,string id){
-  string file=Path.Combine(root,"trainer-install-state.xml");if(!File.Exists(file)||!File.Exists(MainFile(root,id)))return null;
+  string file=Updates.State(root,"trainer-install-state.xml");if(!File.Exists(file)||!File.Exists(MainFile(root,id)))return null;
   try{var entry=XDocument.Load(file).Root.Elements("trainer").FirstOrDefault(e=>(string)e.Attribute("id")==id);return entry!=null&&(string)entry.Attribute("hash")==Updates.Hash(MainFile(root,id))?(string)entry.Attribute("tag"):null;}catch{return null;}
  }
- public static bool IsNewer(string root,string id,Release release){if(Version(root,id)==null)return false;try{var entry=XDocument.Load(Path.Combine(root,"trainer-install-state.xml")).Root.Elements("trainer").First(e=>(string)e.Attribute("id")==id);return (string)entry.Attribute("tag")!=release.Tag&&release.Published.ToUniversalTime()>DateTime.Parse((string)entry.Attribute("published")).ToUniversalTime();}catch{return false;}}
+ public static bool IsNewer(string root,string id,Release release){if(Version(root,id)==null)return false;try{var entry=XDocument.Load(Updates.State(root,"trainer-install-state.xml")).Root.Elements("trainer").First(e=>(string)e.Attribute("id")==id);return (string)entry.Attribute("tag")!=release.Tag&&release.Published.ToUniversalTime()>DateTime.Parse((string)entry.Attribute("published")).ToUniversalTime();}catch{return false;}}
  static List<string> Files(string folder){
   var all=new List<string>();if(!Directory.Exists(folder))return all;
   if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)throw new Exception("Linked trainer folders are unsupported.");
@@ -55,7 +55,7 @@ public static partial class Trainers {
   string relativeMarker=Rel(extracted,markers[0]);string prefix=relativeMarker.Substring(0,relativeMarker.Length-marker.Length);string package=prefix.Length==0?extracted:Updates.Inside(extracted,prefix.TrimEnd('/'));
   string bin=Updates.Inside(root,"bin");if(!File.Exists(Path.Combine(bin,"larp.exe")))throw new Exception("Larp engine executable not found.");
   var before=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);var covered=id=="menyoo"?Files(bin):Files(Path.Combine(root,"mods","Kerosene")).Concat(new[]{Path.Combine(bin,"xinput1_4.dll"),Path.Combine(root,"mods","ViceHook.dll"),Path.Combine(root,"mods","Kerosene.asi")}.Where(File.Exists)).ToList();
-  string backup=Updates.Inside(root,"launcher-backups/"+id+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(backup);
+  string backup=Updates.Inside(root,Updates.Home+"/Backups/"+id+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(backup);
   foreach(string file in covered){string rel=Rel(root,file);Updates.Inside(root,rel);string dest=Updates.Inside(backup,rel);Directory.CreateDirectory(Path.GetDirectoryName(dest));File.Copy(file,dest,false);before[rel]=dest;}
   string engineHash=Updates.Hash(Path.Combine(bin,"larp.exe"));var touched=new List<string>();
   try{
@@ -76,7 +76,7 @@ public static partial class Trainers {
     if(Updates.Hash(MainFile(root,id))!=Updates.Hash(Path.Combine(package,"mods","Kerosene.asi")))throw new Exception("Kerosene ASI verification failed.");
    }
    if(Updates.Hash(Path.Combine(bin,"larp.exe"))!=engineHash)throw new Exception("Trainer installer unexpectedly changed the Larp EXE.");
-   string state=Path.Combine(root,"trainer-install-state.xml");var xml=File.Exists(state)?XDocument.Load(state):new XDocument(new XElement("trainers"));foreach(var old in xml.Root.Elements("trainer").Where(e=>(string)e.Attribute("id")==id).ToArray())old.Remove();xml.Root.Add(new XElement("trainer",new XAttribute("id",id),new XAttribute("tag",release.Tag),new XAttribute("hash",Updates.Hash(MainFile(root,id))),new XAttribute("published",release.Published.ToUniversalTime().ToString("o"))));Config.Write(state,xml.ToString());progress(100,"Trainer installed. Restart the game to load it.");
+   string state=Updates.State(root,"trainer-install-state.xml");var xml=File.Exists(state)?XDocument.Load(state):new XDocument(new XElement("trainers"));foreach(var old in xml.Root.Elements("trainer").Where(e=>(string)e.Attribute("id")==id).ToArray())old.Remove();xml.Root.Add(new XElement("trainer",new XAttribute("id",id),new XAttribute("tag",release.Tag),new XAttribute("hash",Updates.Hash(MainFile(root,id))),new XAttribute("published",release.Published.ToUniversalTime().ToString("o"))));Config.Write(state,xml.ToString());progress(100,"Trainer installed. Restart the game to load it.");
   }catch(Exception ex){
    var errors=new List<string>();var after=id=="menyoo"?Files(bin).Select(f=>Rel(root,f)).ToList():touched;
    foreach(string rel in after.Where(r=>!before.ContainsKey(r))){try{string path=Updates.Inside(root,rel);if(File.Exists(path))File.Delete(path);}catch(Exception e){errors.Add(e.Message);}}

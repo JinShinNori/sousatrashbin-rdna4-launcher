@@ -74,7 +74,7 @@ public static class SaveTransfer {
    if(seen.Count!=expected.Count)throw new Exception("Save archive is incomplete.");
   }
   var oldFiles=new List<string>();var oldFolders=new List<string>();Walk(storage,oldFiles,oldFolders);Updates.RequireStopped(root);
-  string backup=Updates.Inside(root,"launcher-backups/save-before-import-"+title+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(backup);string previous=Updates.Inside(backup,"storage");
+  string backup=Updates.Inside(root,Updates.Home+"/Backups/save-before-import-"+title+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(backup);string previous=Updates.Inside(backup,"storage");
   // Both absolute move paths were verified inside the selected installation; links were rejected.
   Directory.Move(storage,previous);
   try{Updates.RequireStopped(root);Directory.Move(payload,storage);}catch(Exception ex){string location=previous;try{if(!Directory.Exists(storage)){Directory.Move(previous,storage);location=storage;}}catch(Exception restore){throw new Exception("Import failed: "+ex.Message+"\nRestore could not finish: "+restore.Message+"\nBackup is preserved at "+previous);}throw new Exception("Import failed: "+ex.Message+"\nPrevious saves are preserved at "+location);}
@@ -114,7 +114,7 @@ public static class SaveTransfer {
   if(!ContainerSaveFolders(root).Any(p=>string.Equals(Path.GetFullPath(p).TrimEnd(Path.DirectorySeparatorChar),path,StringComparison.OrdinalIgnoreCase)))throw new Exception("Select a save folder found by this launcher's locator.");
   if(string.Equals(source.TrimEnd(Path.DirectorySeparatorChar),path,StringComparison.OrdinalIgnoreCase))throw new Exception("Source and destination are the same folder.");
   if(!LooksLikeSaveFolder(source))throw new Exception("This doesn't look like a compatible save folder (expected Player~ / SARC#### ~ / SettingsProfileSettings~ subfolders).");
-  string backup=Updates.Inside(root,"launcher-backups/save-before-import-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(backup);string previous=Updates.Inside(backup,"saves");
+  string backup=Updates.Inside(root,Updates.Home+"/Backups/save-before-import-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(backup);string previous=Updates.Inside(backup,"saves");
   Directory.Move(path,previous);
   try{Updates.RequireStopped(root);CopyTree(source,path);}catch(Exception ex){string location=previous;try{if(!Directory.Exists(path)){Directory.Move(previous,path);location=path;}}catch(Exception restore){throw new Exception("Import failed: "+ex.Message+"\nRestore could not finish: "+restore.Message+"\nBackup is preserved at "+previous);}throw new Exception("Import failed: "+ex.Message+"\nPrevious saves are preserved at "+location);}
   return previous;

@@ -9,7 +9,7 @@ public static partial class Trainers {
   Repo(id);Updates.RequireStopped(root);string file=MainFile(root,id);Updates.Inside(root,Rel(root,file));
   if(!File.Exists(file))throw new Exception("Trainer binary is already absent. Saved settings are kept.");
   if(!Recognized(root,id))throw new Exception("Cannot verify this trainer binary. Nothing was removed. Reinstall through this launcher to record its version first.");
-  string backup=Updates.Inside(root,"launcher-backups/uninstall-"+id+"-"+Guid.NewGuid().ToString("N"));
+  string backup=Updates.Inside(root,Updates.Home+"/Backups/uninstall-"+id+"-"+Guid.NewGuid().ToString("N"));
   string destination=Updates.Inside(backup,Rel(root,file));Directory.CreateDirectory(Path.GetDirectoryName(destination));
   string chain=null,target=null;
   if(id=="menyoo"){

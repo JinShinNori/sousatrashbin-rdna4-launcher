@@ -38,7 +38,7 @@ public static class Updates {
  public static string Compare(string root,Release release){
   string exe=Path.Combine(root,"bin","larp.exe");if(!File.Exists(exe))return "unknown";string hash=Hash(exe);
   if(!string.IsNullOrEmpty(release.ExeHash)&&hash==release.ExeHash)return "current";
-  string marker=Path.Combine(root,"sousa-update-state.xml");
+  string marker=State(root,"sousa-update-state.xml");
   if(File.Exists(marker)){try{var x=XDocument.Load(marker).Root;if((string)x.Attribute("hash")==hash){if((string)x.Attribute("tag")==release.Tag)return "current";DateTime previous=DateTime.Parse((string)x.Attribute("published"),null,System.Globalization.DateTimeStyles.AdjustToUniversal);if(release.Published>previous)return "update";}}catch{}}
   var ours=Regex.Match(Installed(root),@"v(\d+\.\d+\.\d+)");var theirs=Regex.Match(release.Tag,@"v(\d+\.\d+\.\d+)");
   if(ours.Success&&theirs.Success){int comparison=new Version(ours.Groups[1].Value).CompareTo(new Version(theirs.Groups[1].Value));if(comparison<0)return "update";if(comparison>0)return "ahead";return "modified";}
@@ -56,8 +56,8 @@ public static class Updates {
  internal static async Task<string> DownloadVerified(string root,Release r,Action<int,string> progress,Func<string,bool> trusted){
   if(!trusted(r.AssetUrl))throw new Exception("The download URL is outside the selected project's official GitHub releases.");
   if(r.Digest==null||!Regex.IsMatch(r.Digest,@"^sha256:[0-9a-fA-F]{64}$"))throw new Exception("This release does not publish a SHA-256 digest. Automatic installation is unavailable; use its GitHub release page.");
-  string folder=Inside(root,"launcher-downloads");Directory.CreateDirectory(folder);
-  string safe=Regex.Replace(r.Tag+"-"+r.AssetName,@"[^a-zA-Z0-9._-]","_");string target=Inside(root,"launcher-downloads/"+safe+"-UPDATE.zip"),part=Inside(root,"launcher-downloads/"+safe+"-UPDATE.zip.part");
+  string folder=Inside(root,Home+"/Downloads");Directory.CreateDirectory(folder);
+  string safe=Regex.Replace(r.Tag+"-"+r.AssetName,@"[^a-zA-Z0-9._-]","_");string target=Inside(root,Home+"/Downloads/"+safe+"-UPDATE.zip"),part=Inside(root,Home+"/Downloads/"+safe+"-UPDATE.zip.part");
   using(var client=Client()){client.DownloadProgressChanged+=(s,e)=>progress(e.ProgressPercentage,string.Format("Downloading {0:N1} / {1:N1} MB",e.BytesReceived/1048576.0,Math.Max(0,e.TotalBytesToReceive)/1048576.0));await client.DownloadFileTaskAsync(new Uri(r.AssetUrl),part);}
   if(new FileInfo(part).Length!=r.Size||Hash(part)!=r.Digest.Substring(7).ToLowerInvariant()){File.Delete(part);throw new Exception("Downloaded archive failed size/SHA-256 verification. Nothing was installed.");}
   if(File.Exists(target))File.Delete(target);File.Move(part,target);progress(100,"Download verified. Ready to install.");return target;
@@ -74,7 +74,7 @@ public static class Updates {
  }
  static bool Preserve(string relative,string root){
   string p=relative.Replace('\\','/').ToLowerInvariant();string first=p.Split('/')[0];
-  if(new[]{"data","cache","mods","logs","saves","profiles","storage","menyoostuff","launcher-backups","launcher-downloads"}.Contains(first))return true;
+  if(new[]{"data","cache","mods","logs","saves","profiles","storage","menyoostuff","launcher-backups","launcher-downloads",Home.ToLowerInvariant()}.Contains(first))return true;
   string name=Path.GetFileName(p);
   if(new[]{"game-dir.txt","options.ini","controls.ini","bindings.ini","dashboard.ini","trainer-install-state.xml","sousa-update-state.xml"}.Contains(name))return true;
   if(name.Equals(Path.GetFileName(AssemblyPath()).ToLowerInvariant()))return true;
@@ -83,6 +83,21 @@ public static class Updates {
   return p.EndsWith(".ini")&&File.Exists(Inside(root,relative));
  }
  static string AssemblyPath(){return System.Reflection.Assembly.GetExecutingAssembly().Location;}
+ // Everything the launcher makes lives in one folder named after the exe: Backups, Downloads, State, Logs.
+ public static string Home{get{return Path.GetFileNameWithoutExtension(AssemblyPath());}}
+ public static string HomeDir(string root,string sub){string d=Path.Combine(root,Home,sub);Directory.CreateDirectory(d);return d;}
+ public static string State(string root,string name){string target=Path.Combine(HomeDir(root,"State"),name);string old=Path.Combine(root,name);if(File.Exists(old)&&!File.Exists(target))File.Move(old,target);return target;}
+ static void MoveDir(string from,string to){if(!Directory.Exists(from))return;Directory.CreateDirectory(Path.GetDirectoryName(to));if(!Directory.Exists(to)){Directory.Move(from,to);return;}foreach(var e in Directory.GetFileSystemEntries(from)){string t=Path.Combine(to,Path.GetFileName(e));if(File.Exists(t)||Directory.Exists(t))t+="-"+DateTime.Now.ToString("HHmmssfff");if(Directory.Exists(e))Directory.Move(e,t);else File.Move(e,t);}Directory.Delete(from,false);}
+ public static void Tidy(string root){
+  try{
+   MoveDir(Path.Combine(root,"launcher-backups"),Path.Combine(root,Home,"Backups","older"));
+   MoveDir(Path.Combine(root,"launcher-downloads"),Path.Combine(root,Home,"Downloads"));
+   var data=Path.Combine(root,"data");if(Directory.Exists(data))foreach(var t in Directory.GetDirectories(data))MoveDir(Path.Combine(t,"launcher-backups"),Path.Combine(root,Home,"Backups","older-"+Path.GetFileName(t)));
+   var bin=Path.Combine(root,"bin");if(Directory.Exists(bin)){MoveDir(Path.Combine(bin,"launcher-backups"),Path.Combine(root,Home,"Backups","older-bin"));foreach(var f in Directory.GetFiles(bin,"*.bak")){string d=HomeDir(root,Path.Combine("Backups","older-bin"));string t=Path.Combine(d,Path.GetFileName(f));if(!File.Exists(t))File.Move(f,t);}}
+   foreach(var n in new[]{"dashboard.ini","sousa-update-state.xml","trainer-install-state.xml"})State(root,n);
+   var log=Path.Combine(root,"logs","dashboard-prewarm.log");var nl=Path.Combine(HomeDir(root,"Logs"),"prewarm.log");if(File.Exists(log)&&!File.Exists(nl))File.Move(log,nl);
+  }catch{}
+ }
  sealed class CopyPlan {public string Target,Relative;public byte[] Bytes;public bool Existed;}
  public static string Install(string root,Release release,string archive,Action<int,string> progress){
   RequireStopped(root);
@@ -112,7 +127,7 @@ public static class Updates {
    }
   }
   if(!plan.Any(p=>p.Relative.Equals("bin/larp.exe",StringComparison.OrdinalIgnoreCase)))throw new Exception("Missing runtime in update plan.");
-  string stamp=Regex.Replace(release.Tag,@"[^a-zA-Z0-9._-]","_")+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");string backup=Inside(root,"launcher-backups/"+stamp);Directory.CreateDirectory(backup);
+  string stamp=Regex.Replace(release.Tag,@"[^a-zA-Z0-9._-]","_")+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");string backup=Inside(root,Home+"/Backups/update-"+stamp);Directory.CreateDirectory(backup);
   // Finish all backups before replacing any installation file.
   foreach(var item in plan.Where(p=>p.Existed)){string path=Inside(backup,item.Relative);Directory.CreateDirectory(Path.GetDirectoryName(path));File.Copy(item.Target,path,false);}
   File.WriteAllLines(Path.Combine(backup,"restore-files.txt"),plan.Select(p=>(p.Existed?"RESTORE ":"NEW ")+p.Relative));
@@ -121,7 +136,7 @@ public static class Updates {
    for(int i=0;i<plan.Count;i++){RequireStopped(root);var item=plan[i];Inside(root,item.Relative);Directory.CreateDirectory(Path.GetDirectoryName(item.Target));written.Add(item);File.WriteAllBytes(item.Target,item.Bytes);progress((i+1)*100/plan.Count,"Installing "+item.Relative);}
    if(!string.IsNullOrEmpty(release.ExeHash)&&Hash(Path.Combine(root,"bin","larp.exe"))!=release.ExeHash)throw new Exception("Installed EXE does not match the release checksum.");
    var state=new XElement("update",new XAttribute("tag",release.Tag),new XAttribute("hash",Hash(Path.Combine(root,"bin","larp.exe"))),new XAttribute("published",release.Published.ToUniversalTime().ToString("o")));
-   Config.Write(Path.Combine(root,"sousa-update-state.xml"),state.ToString());
+   Config.Write(State(root,"sousa-update-state.xml"),state.ToString());
   }catch(Exception ex){
    var errors=new List<string>();foreach(var item in written.AsEnumerable().Reverse()){try{Inside(root,item.Relative);if(item.Existed)File.Copy(Inside(backup,item.Relative),item.Target,true);else if(File.Exists(item.Target))File.Delete(item.Target);}catch(Exception restore){errors.Add(restore.Message);}}
    throw new Exception("Update failed: "+ex.Message+"\n"+(errors.Count==0?"Previous files were restored.":"Some files could not be restored: "+string.Join("; ",errors))+"\nBackup: "+backup);

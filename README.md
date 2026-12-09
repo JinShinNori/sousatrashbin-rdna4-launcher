@@ -1,6 +1,6 @@
 # SousaTrashBIN RDNA4 AMD Launcher
 
-<img width="1672" height="941" alt="573c97e4-654d-46ad-b84d-4f0fdd4de309" src="https://github.com/user-attachments/assets/84714858-845e-4d3c-9aa9-11712bd92fda" />
+![Launcher v1.2.0 home screen](docs/launcher-v1.2.0.webp)
 
 An **unofficial Windows community launcher** for [SousaTrashBin’s Larp AMD RDNA 4 builds](https://github.com/SousaTrashBin/larp).
 
@@ -33,6 +33,12 @@ The launcher does not include the game or Larp runtime. Close the game before ch
 ## Features
 
 - Automatically checks SousaTrashBin’s GitHub releases at startup and every 30 minutes while the launcher is open for newer AMD/RDNA 4 runtime builds. Notifications and optional verified download/install are included; automatic checks can be disabled.
+- **New in v1.2.0:** built for SousaTrashBin's `v1.2.4-amd-full-4` (XeSS upscaling + frame generation and AMD FSR Ray Regeneration ship with the runtime).
+- Home screen quick box for **AMD FSR Ray Regeneration** with its key settings (render scale, motion stability, glossy filter width) — every option explained in plain words with its default.
+- One-click **Pre-Warm Shaders + Pipelines** on the Home screen.
+- Collapsible side menu and quick-jump buttons for Controls, Saves and Trainers in the header.
+- Settings grouped into collapsible sections (Basic, Advanced, AMD FSR, Ray Regeneration, HUD, Intel XESS; Graphics by Shadows, Textures, Lighting and more).
+- Everything the launcher creates (backups, downloads, state, logs) lives in one folder named after the exe, with a **Delete launcher backups** button in Tools.
 - Dashboard with console profile, installed runtime version and upscaler summary.
 - Skip intro, game executable selection and Ultimate Edition runtime option.
 - Series X / Series S profile selection and first-session setup.
