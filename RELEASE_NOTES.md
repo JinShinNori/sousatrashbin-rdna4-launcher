@@ -1,3 +1,7 @@
+# Launcher v2.0.1 (hotfix)
+
+- **Fixed:** "The remote server returned an error: (403) Forbidden" when checking for updates. GitHub limits update checks to 60 per hour per internet connection (shared Wi-Fi, VPNs, or clicking Check a few times). The launcher now remembers the last result and reads Sousa's public releases page when GitHub blocks the check.
+
 # Launcher v2.0.0
 
 A full overhaul of the launcher since v1.1. Made for SousaTrashBin's [`v1.2.4-amd-full-4`](https://github.com/SousaTrashBin/larp/releases/tag/v1.2.4-amd-full-4).
