@@ -38,7 +38,7 @@ The launcher does not include the game or Larp runtime. Close the game before ch
 - One-click **Pre-Warm Shaders + Pipelines** on the Home screen.
 - Collapsible side menu and quick-jump buttons for Controls, Saves and Trainers in the header.
 - Settings grouped into collapsible sections (Basic, Advanced, AMD FSR, Ray Regeneration, HUD, Intel XESS; Graphics by Shadows, Textures, Lighting and more).
-- Everything the launcher creates (backups, downloads, state, logs) lives in one folder, `LarpSousaTrashBIN RDNA4 AMD` (`Backups`, `Downloads`, `State`, `Logs`), with a **Delete launcher backups** button in Tools.
+- Everything the launcher creates (backups, downloads, state, logs) lives in one folder, `Larp/SousaTrashBIN RDNA4 AMD/` (`Backups`, `Downloads`, `State`, `Logs`), with a **Delete launcher backups** button in Tools.
 - Dashboard with console profile, installed runtime version and upscaler summary.
 - Skip intro, game executable selection and Ultimate Edition runtime option.
 - Series X / Series S profile selection and first-session setup.

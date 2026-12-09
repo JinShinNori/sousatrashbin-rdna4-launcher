@@ -17,7 +17,7 @@ Made for SousaTrashBin's [`v1.2.4-amd-full-4`](https://github.com/SousaTrashBin/
 **Changed**
 - Display & FSR is split into collapsible sections: Basic, Advanced (Exposure at the bottom), AMD FSR, AMD FSR Ray Regeneration, HUD Settings, Intel XESS.
 - Graphics and Experimental pages are grouped into Shadows, Reflections/Water/Ray Tracing, Textures, Lighting & Atmosphere, Detail & Draw Distance, Image & Effects.
-- Everything the launcher writes now lives in one folder: `LarpSousaTrashBIN RDNA4 AMD` (with `Backups`, `Downloads`, `State` and `Logs` inside). Old scattered `launcher-backups` folders and loose `.bak` files are moved there automatically.
+- Everything the launcher writes now lives in one folder: `Larp/SousaTrashBIN RDNA4 AMD/` (with `Backups`, `Downloads`, `State` and `Logs` inside). Old scattered `launcher-backups` folders and loose `.bak` files are moved there automatically.
 - Buttons use the violet-to-pink sunset gradient; the Home screen cards are more compact.
 - "Current version" shows the build number (e.g. `v1.2.4-amd-full-4`).
 
