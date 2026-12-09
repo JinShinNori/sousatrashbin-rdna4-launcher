@@ -5,6 +5,7 @@ Made for SousaTrashBin's [`v1.2.4-amd-full-4`](https://github.com/SousaTrashBin/
 ![Launcher v1.2.0](docs/launcher-v1.2.0.webp)
 
 **Added**
+- **Intel XeSS support (first public release with XeSS).** Pick `xess` as the Upscaler and/or as the Frame generator (2x, 3x or 4x) on Display & FSR. A new **Intel XESS** section explains how to use it in plain steps, shows the installed XeSS runtime version on the Home screen, and can fetch the XeSS DLLs into the `bin/xess` folder if they are missing (SousaTrashBin's build 4 already ships them).
 - **AMD FSR Ray Regeneration** on the Home screen: one tick box plus a smooth "Settings (click to open)" panel with Render scale, Motion stability and Glossy filter width. Each setting says in plain words what it does and what its default is. Changes save instantly (with a backup) and apply on the next launch. The full set (sharper denoiser, side-by-side compare) is on Display & FSR.
 - **Render scale override** (`upscaler_scale` in options.ini): render at full resolution (1.0) for sharper reflections and shadows, or 0.77 as a middle ground.
 - **FSR frame generation version** picker (4.0.2 or 3.1.6) with what each one trades.
@@ -19,11 +20,9 @@ Made for SousaTrashBin's [`v1.2.4-amd-full-4`](https://github.com/SousaTrashBin/
 - Everything the launcher writes now lives in one folder named after the exe (`Backups`, `Downloads`, `State`, `Logs`). Old scattered `launcher-backups` folders and loose `.bak` files are moved there automatically.
 - Buttons use the violet-to-pink sunset gradient; the Home screen cards are more compact.
 - "Current version" shows the build number (e.g. `v1.2.4-amd-full-4`).
-- The XeSS how-to is simpler; XeSS frame generation is picked under Frame generator.
 
 **Removed**
 - NVIDIA Reflex and NVAPI CVV (this launcher is AMD only).
-- The old "XeSS frame generation — old method" switch (build 4 lists `xess` as a frame generator).
 - The incorrect streaming budget VRAM advice: values above the game's own budget (~6236 MB) are ignored, so default is recommended.
 
 # Launcher v1.1.1

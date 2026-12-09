@@ -33,7 +33,7 @@ The launcher does not include the game or Larp runtime. Close the game before ch
 ## Features
 
 - Automatically checks SousaTrashBin’s GitHub releases at startup and every 30 minutes while the launcher is open for newer AMD/RDNA 4 runtime builds. Notifications and optional verified download/install are included; automatic checks can be disabled.
-- **New in v1.2.0:** built for SousaTrashBin's `v1.2.4-amd-full-4` (XeSS upscaling + frame generation and AMD FSR Ray Regeneration ship with the runtime).
+- **New in v1.2.0: Intel XeSS** upscaling and XeSS frame generation (2x-4x), with an Intel XESS settings section and DLL installer. Built for SousaTrashBin's `v1.2.4-amd-full-4`.
 - Home screen quick box for **AMD FSR Ray Regeneration** with its key settings (render scale, motion stability, glossy filter width) — every option explained in plain words with its default.
 - One-click **Pre-Warm Shaders + Pipelines** on the Home screen.
 - Collapsible side menu and quick-jump buttons for Controls, Saves and Trainers in the header.
