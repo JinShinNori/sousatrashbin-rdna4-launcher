@@ -1,50 +1,37 @@
 # Launcher v2.0.0
 
-A full overhaul of the launcher. Made for SousaTrashBin's [`v1.2.4-amd-full-4`](https://github.com/SousaTrashBin/larp/releases/tag/v1.2.4-amd-full-4). Includes everything from v1.2.0 (Intel XeSS, AMD FSR Ray Regeneration, render scale, tidy launcher folder).
+A full overhaul of the launcher since v1.1. Made for SousaTrashBin's [`v1.2.4-amd-full-4`](https://github.com/SousaTrashBin/larp/releases/tag/v1.2.4-amd-full-4).
 
 ![Launcher v2.0.0](docs/launcher-v2.0.0.webp)
 
 **Added**
+- **Intel XeSS support (first public release with XeSS).** Pick `xess` as the Upscaler and/or the Frame generator (2x, 3x or 4x). The **Intel XESS** section explains it in plain steps, the Home screen shows the installed XeSS version, and the launcher can fetch the XeSS DLLs into `bin/xess` if they are missing (build 4 already ships them).
+- **AMD FSR Ray Regeneration** (RX 9000, experimental): a tick box on Home with a smooth "Settings (click to open)" panel for Render scale, Motion stability and Glossy filter width. Every setting says what it does and its default. The full set (sharper denoiser, side-by-side compare) is on Display & FSR.
+- **Render scale override** (`upscaler_scale`): render at full resolution (1.0) for sharper reflections and shadows, or 0.77 as a middle ground.
+- **FSR frame generation version** picker (4.0.2 or 3.1.6), explaining what each trades.
 - **Shader status and Pipeline status** cards on Home and Tools, read from the game's own startup log (e.g. "19,362 from cache, 0 missing"):
   - **green ✔ Ready**: everything is cached;
   - **amber ↻ Re-warm recommended**: the game had to build some while loading last time;
   - **red ⚠ Needs pre-warm** (glowing): the cache is empty, Larp was updated, or your AMD driver was updated.
-- The **Pre-Warm button changes by itself**: "⚠ Pre-Warm Now" (highlighted), "↻ Re-Warm (recommended)" or "✔ Warmed up • Re-warm".
+- **Pre-Warm Shaders + Pipelines** on Home, with a button that changes by itself: "⚠ Pre-Warm Now", "↻ Re-Warm (recommended)" or "✔ Warmed up • Re-warm".
 - **Warning before PLAY** when the cache needs a pre-warm: pre-warm now, play anyway, or cancel.
-- **Controls card on Home**: Input mode (Auto / Keyboard & mouse / Controller) and which controller buttons the game shows (Auto-detect / Xbox / PlayStation). Saves instantly.
-- **Animated IN GAME badge**: green pulsing dot with a radar ping and a soft glow while the game runs; calm violet otherwise.
+- **Controls card on Home**: Input mode (Auto / Keyboard & mouse / Controller) and the controller buttons the game shows (Auto-detect / Xbox / PlayStation). Saves instantly.
+- **Animated IN GAME badge**: a green pulsing dot with a radar ping and soft glow while the game runs; calm violet otherwise.
+- **Collapsible side menu** (☰) with a smooth slide, and header quick-jump buttons for Saves and Trainers.
+- **Delete launcher backups** (shows the size and asks first) and **Open launcher folder** in Tools.
 
 **Changed**
-- Home is now two rows of cards: Console profile, Controls, Version, Upscaler; then Ultimate Edition, AMD FSR Ray Regeneration and Pre-Warm.
-- Every page uses glass cards. Setting sections open and close with a smooth slide and a rotating chevron.
+- Home is two rows of cards: Console profile, Controls, Version, Upscaler; then Ultimate Edition, AMD FSR Ray Regeneration and Pre-Warm.
+- Every page uses glass cards; setting sections open and close with a smooth slide and a rotating chevron.
+- Display & FSR is split into Basic, Advanced (Exposure at the bottom), AMD FSR, AMD FSR Ray Regeneration, HUD Settings and Intel XESS. Graphics and Experimental are grouped into Shadows, Reflections/Water/Ray Tracing, Textures, Lighting & Atmosphere, Detail & Draw Distance, and Image & Effects.
 - Tools is split into three cards: Cache, Files & Logs, Launcher.
-- The header's Controls button is gone (Controls now live on Home); Saves and Trainers stay.
-
-# Launcher v1.2.0
-
-Made for SousaTrashBin's [`v1.2.4-amd-full-4`](https://github.com/SousaTrashBin/larp/releases/tag/v1.2.4-amd-full-4).
-
-![Launcher v1.2.0](docs/launcher-v1.2.0.webp)
-
-**Added**
-- **Intel XeSS support (first public release with XeSS).** Pick `xess` as the Upscaler and/or as the Frame generator (2x, 3x or 4x) on Display & FSR. A new **Intel XESS** section explains how to use it in plain steps, shows the installed XeSS runtime version on the Home screen, and can fetch the XeSS DLLs into the `bin/xess` folder if they are missing (SousaTrashBin's build 4 already ships them).
-- **AMD FSR Ray Regeneration** on the Home screen: one tick box plus a smooth "Settings (click to open)" panel with Render scale, Motion stability and Glossy filter width. Each setting says in plain words what it does and what its default is. Changes save instantly (with a backup) and apply on the next launch. The full set (sharper denoiser, side-by-side compare) is on Display & FSR.
-- **Render scale override** (`upscaler_scale` in options.ini): render at full resolution (1.0) for sharper reflections and shadows, or 0.77 as a middle ground.
-- **FSR frame generation version** picker (4.0.2 or 3.1.6) with what each one trades.
-- **Pre-Warm Shaders + Pipelines** card on the Home screen.
-- Header quick-jump buttons: Controls, Saves, Trainers.
-- Collapsible side menu (☰) with a smooth slide.
-- **Delete launcher backups** and **Open launcher folder** in Tools.
-
-**Changed**
-- Display & FSR is split into collapsible sections: Basic, Advanced (Exposure at the bottom), AMD FSR, AMD FSR Ray Regeneration, HUD Settings, Intel XESS.
-- Graphics and Experimental pages are grouped into Shadows, Reflections/Water/Ray Tracing, Textures, Lighting & Atmosphere, Detail & Draw Distance, Image & Effects.
 - Everything the launcher writes now lives in one folder: `Larp/SousaTrashBIN RDNA4 AMD/` (with `Backups`, `Downloads`, `State` and `Logs` inside). Old scattered `launcher-backups` folders and loose `.bak` files are moved there automatically.
-- Buttons use the violet-to-pink sunset gradient; the Home screen cards are more compact.
+- Buttons use the violet-to-pink sunset gradient.
 - "Current version" shows the build number (e.g. `v1.2.4-amd-full-4`).
 
 **Removed**
 - NVIDIA Reflex and NVAPI CVV (this launcher is AMD only).
+- The Controls header button (Controls now live on Home).
 - The incorrect streaming budget VRAM advice: values above the game's own budget (~6236 MB) are ignored, so default is recommended.
 
 # Launcher v1.1.1
