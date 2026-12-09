@@ -1,3 +1,25 @@
+# Launcher v2.0.0
+
+A full overhaul of the launcher. Made for SousaTrashBin's [`v1.2.4-amd-full-4`](https://github.com/SousaTrashBin/larp/releases/tag/v1.2.4-amd-full-4). Includes everything from v1.2.0 (Intel XeSS, AMD FSR Ray Regeneration, render scale, tidy launcher folder).
+
+![Launcher v2.0.0](docs/launcher-v2.0.0.webp)
+
+**Added**
+- **Shader status and Pipeline status** cards on Home and Tools, read from the game's own startup log (e.g. "19,362 from cache, 0 missing"):
+  - **green ✔ Ready**: everything is cached;
+  - **amber ↻ Re-warm recommended**: the game had to build some while loading last time;
+  - **red ⚠ Needs pre-warm** (glowing): the cache is empty, Larp was updated, or your AMD driver was updated.
+- The **Pre-Warm button changes by itself**: "⚠ Pre-Warm Now" (highlighted), "↻ Re-Warm (recommended)" or "✔ Warmed up • Re-warm".
+- **Warning before PLAY** when the cache needs a pre-warm: pre-warm now, play anyway, or cancel.
+- **Controls card on Home**: Input mode (Auto / Keyboard & mouse / Controller) and which controller buttons the game shows (Auto-detect / Xbox / PlayStation). Saves instantly.
+- **Animated IN GAME badge**: green pulsing dot with a radar ping and a soft glow while the game runs; calm violet otherwise.
+
+**Changed**
+- Home is now two rows of cards: Console profile, Controls, Version, Upscaler; then Ultimate Edition, AMD FSR Ray Regeneration and Pre-Warm.
+- Every page uses glass cards. Setting sections open and close with a smooth slide and a rotating chevron.
+- Tools is split into three cards: Cache, Files & Logs, Launcher.
+- The header's Controls button is gone (Controls now live on Home); Saves and Trainers stay.
+
 # Launcher v1.2.0
 
 Made for SousaTrashBin's [`v1.2.4-amd-full-4`](https://github.com/SousaTrashBin/larp/releases/tag/v1.2.4-amd-full-4).

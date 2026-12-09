@@ -150,7 +150,35 @@ partial class Launcher {
  void Guard(Action action){try{action();}catch(Exception ex){status.Text=ex.Message;MessageBox.Show(window,ex.Message,"SousaTrashBIN RDNA4 AMD",MessageBoxButton.OK,MessageBoxImage.Warning);}}
  bool Running(){foreach(var p in Process.GetProcessesByName("larp")){using(p){try{if(string.Equals(p.MainModule.FileName,Path.Combine(root,"bin","larp.exe"),StringComparison.OrdinalIgnoreCase))return true;}catch{return true;}}}return false;}
  void RequireIdle(){if(!loadedConfiguration)throw new Exception("Load a valid Larp installation first.");if(!string.Equals(Path.GetFullPath(rootBox.Text.Trim().Trim('"')),root,StringComparison.OrdinalIgnoreCase))throw new Exception("Click Load after changing the Larp folder.");if(busy||Running())throw new Exception("Close the game or wait for cache warming before saving or launching.");}
- void Refresh(){rootBox.IsReadOnly=busy;((Button)window.FindName("Browse")).IsEnabled=((Button)window.FindName("Reload")).IsEnabled=!busy;if(warmProgress!=null)RenderWarm();if(root==null)return;bool running=Running();badge.Text=running?"IN GAME":busy?"WORKING":loadedConfiguration?"READY":firstRunMode?"FIRST RUN":"SETUP";save.IsEnabled=loadedConfiguration&&!busy&&!running;play.IsEnabled=(loadedConfiguration||(firstRunMode&&firstGamePath!=null&&ValidGame(firstGamePath.Text)))&&!busy&&!running;}
+ // Header status pill: green and glowing while the game runs, violet otherwise.
+ bool? badgeRunning;
+ void PaintBadge(bool running){
+  if(badgeRunning==running)return;badgeRunning=running;
+  var pill=window.FindName("BadgePill") as Border;var dot=window.FindName("BadgeDot") as System.Windows.Shapes.Ellipse;var ring=window.FindName("BadgeRing") as System.Windows.Shapes.Ellipse;if(pill==null||dot==null)return;
+  var A=System.Windows.Media.Animation.RepeatBehavior.Forever;var fade=new Duration(TimeSpan.FromMilliseconds(450));
+  Color c=running?Color.FromRgb(74,222,128):Color.FromRgb(201,166,255);
+  Func<Color,SolidColorBrush> anim=to=>{var br=new SolidColorBrush(to);return br;};
+  // colours ease over instead of snapping
+  Action<Brush,Color,Action<SolidColorBrush>> tween=(old,to,set)=>{var from=(old as SolidColorBrush)!=null?((SolidColorBrush)old).Color:to;var br=new SolidColorBrush(from);set(br);br.BeginAnimation(SolidColorBrush.ColorProperty,new System.Windows.Media.Animation.ColorAnimation(to,fade));};
+  tween(dot.Fill,c,b=>dot.Fill=b);
+  tween(pill.Background,running?Color.FromArgb(72,22,101,52):Color.FromArgb(64,42,20,80),b=>pill.Background=b);
+  tween(pill.BorderBrush,Color.FromArgb(running?(byte)200:(byte)168,c.R,c.G,c.B),b=>pill.BorderBrush=b);
+  tween(badge.Foreground,running?Color.FromRgb(187,247,208):Color.FromRgb(230,218,255),b=>badge.Foreground=b);
+  var glow=dot.Effect as System.Windows.Media.Effects.DropShadowEffect;if(glow!=null){glow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.ColorProperty,new System.Windows.Media.Animation.ColorAnimation(c,fade));}
+  if(running){
+   // breathing dot
+   dot.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(1,0.55,new Duration(TimeSpan.FromSeconds(1.1))){AutoReverse=true,RepeatBehavior=A});
+   // radar ping ring
+   if(ring!=null){var sc=(ScaleTransform)ring.RenderTransform;var grow=new System.Windows.Media.Animation.DoubleAnimation(1,3.2,new Duration(TimeSpan.FromSeconds(1.6))){RepeatBehavior=A,EasingFunction=new System.Windows.Media.Animation.QuadraticEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseOut}};
+    sc.BeginAnimation(ScaleTransform.ScaleXProperty,grow);sc.BeginAnimation(ScaleTransform.ScaleYProperty,grow);ring.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(0.9,0,new Duration(TimeSpan.FromSeconds(1.6))){RepeatBehavior=A});}
+   // soft outer glow that breathes with the dot
+   var halo=new System.Windows.Media.Effects.DropShadowEffect{Color=c,BlurRadius=18,ShadowDepth=0,Opacity=0.25};pill.Effect=halo;halo.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(0.15,0.6,new Duration(TimeSpan.FromSeconds(1.1))){AutoReverse=true,RepeatBehavior=A});
+  }else{
+   dot.BeginAnimation(UIElement.OpacityProperty,null);dot.Opacity=1;pill.Effect=null;
+   if(ring!=null){var sc=(ScaleTransform)ring.RenderTransform;sc.BeginAnimation(ScaleTransform.ScaleXProperty,null);sc.BeginAnimation(ScaleTransform.ScaleYProperty,null);ring.BeginAnimation(UIElement.OpacityProperty,null);ring.Opacity=0;}
+  }
+ }
+ void Refresh(){rootBox.IsReadOnly=busy;((Button)window.FindName("Browse")).IsEnabled=((Button)window.FindName("Reload")).IsEnabled=!busy;if(warmProgress!=null)RenderWarm();if(root==null)return;bool running=Running();badge.Text=running?"IN GAME":busy?"WORKING":loadedConfiguration?"READY":firstRunMode?"FIRST RUN":"SETUP";PaintBadge(running);save.IsEnabled=loadedConfiguration&&!busy&&!running;play.IsEnabled=(loadedConfiguration||(firstRunMode&&firstGamePath!=null&&ValidGame(firstGamePath.Text)))&&!busy&&!running;}
  Expander SetupGuide(bool expanded){
   var steps=new StackPanel{Margin=new Thickness(0,14,0,0)};
   string[] text={
@@ -165,7 +193,7 @@ partial class Launcher {
   ButtonRow(steps,"Open SousaTrashBin releases",()=>Process.Start(Updates.Page));
   return new Expander{Header="First-time setup — start here",IsExpanded=expanded,Foreground=Brushes.White,Content=steps,Margin=new Thickness(0,0,0,20)};
  }
- void FirstTimeScreen(string reason){firstRunMode=false;loadedConfiguration=false;tabs.Items.Clear();fields.Clear();var setup=Page("Setup","Choose your Larp installation above. Follow these steps if this is your first time.");setup.Children.Add(SetupGuide(true));status.Text=reason;Refresh();}
+ void FirstTimeScreen(string reason){firstRunMode=false;loadedConfiguration=false;tabs.Items.Clear();fields.Clear();warmWidgets.Clear();var setup=Page("Setup","Choose your Larp installation above. Follow these steps if this is your first time.");setup.Children.Add(SetupGuide(true));status.Text=reason;Refresh();}
  StackPanel Page(string title,string description){var panel=new StackPanel{Margin=new Thickness(24)};panel.Children.Add(new TextBlock{Text=title,FontSize=28,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});panel.Children.Add(new TextBlock{Text=description,TextWrapping=TextWrapping.Wrap,Foreground=new SolidColorBrush(Color.FromRgb(232,222,240)),Margin=new Thickness(0,0,0,22)});string[] icons={"\uE80F","\uE7F4","\uE790","\uE7FC","\uE713","\uE9CE","\uE90F","\uE895","\uE74E","\uE7FC"};
   var nav=new StackPanel{Orientation=Orientation.Horizontal};nav.Children.Add(new TextBlock{Text=title=="First Time Setup"?"\uE73E":icons[Math.Min(Math.Max(0,tabs.Items.Count-(tabs.Items.Count>1?1:0)),icons.Length-1)],FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=15,Margin=new Thickness(0,0,12,0),VerticalAlignment=VerticalAlignment.Center});nav.Children.Add(new TextBlock{Text=title=="Play"?"Home":title,FontSize=14,VerticalAlignment=VerticalAlignment.Center});
   var tab=new TabItem{Header=nav,Tag=title,Content=new ScrollViewer{Content=panel,Background=title=="Play"?Brushes.Transparent:new SolidColorBrush(Color.FromArgb(240,28,14,42)),VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};tabs.Items.Add(tab);return panel;}
@@ -178,6 +206,8 @@ partial class Launcher {
   var box=new ComboBox{ItemsSource=options,SelectedItem=current,VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(box,1);grid.Children.Add(box);grid.Margin=new Thickness(0);
   parent.Children.Add(new Border{Child=grid,Padding=new Thickness(16),Margin=new Thickness(0,0,0,10),CornerRadius=new CornerRadius(12),Background=new SolidColorBrush(Color.FromArgb(220,48,15,66)),BorderBrush=new SolidColorBrush(Color.FromRgb(43,37,55)),BorderThickness=new Thickness(1)});return box;
  }
+ StackPanel ToolCard(Panel grid,string title,string subtitle){var inner=new StackPanel();inner.Children.Add(new TextBlock{Text=title,FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White});inner.Children.Add(new TextBlock{Text=subtitle,FontSize=11.5,Opacity=0.75,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,1,0,10)});var card=Glass(inner);card.VerticalAlignment=VerticalAlignment.Stretch;grid.Children.Add(card);return inner;}
+ void ToolButton(StackPanel parent,string label,Action action){var b=new Button{Content=label,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Left,FontSize=12.5,Padding=new Thickness(14,7,14,7),Margin=new Thickness(0,0,0,6)};b.Click+=(s,e)=>Guard(action);parent.Children.Add(b);}
  void ButtonRow(StackPanel parent,string label,Action action){var b=new Button{Content=label,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,12)};b.Click+=(s,e)=>Guard(action);parent.Children.Add(b);}
  StackPanel Branch(StackPanel page,string key,Dictionary<string,StackPanel> made){
   string k=key.ToLowerInvariant(),name=
@@ -191,7 +221,33 @@ partial class Launcher {
   StackPanel g;if(!made.TryGetValue(id,out g)){g=Group(page,name,false);made[id]=g;}
   return g;
  }
- StackPanel Group(StackPanel parent,string title,bool expanded){var inner=new StackPanel{Margin=new Thickness(4,8,4,4)};parent.Children.Add(new Expander{Header=title,IsExpanded=expanded,Foreground=Brushes.White,FontSize=16,FontWeight=FontWeights.SemiBold,Content=inner,Margin=new Thickness(0,0,0,16)});return inner;}
+ // A settings section as a glass card with a clickable header that slides its rows open and shut.
+ StackPanel Group(StackPanel parent,string title,bool expanded){
+  var inner=new StackPanel{Margin=new Thickness(0,10,0,0)};var clip=new Border{Child=inner,ClipToBounds=true};
+  var chevron=new TextBlock{Text="\uE76C",FontFamily=new FontFamily("Segoe MDL2 Assets"),FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0),RenderTransformOrigin=new Point(0.5,0.5),RenderTransform=new RotateTransform(expanded?90:0),Foreground=new SolidColorBrush(Color.FromRgb(255,190,230))};
+  var head=new DockPanel{Background=Brushes.Transparent,Cursor=System.Windows.Input.Cursors.Hand};head.Children.Add(chevron);head.Children.Add(new TextBlock{Text=title,FontSize=15.5,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White,VerticalAlignment=VerticalAlignment.Center});
+  var body=new StackPanel();body.Children.Add(head);body.Children.Add(clip);
+  if(!expanded){clip.Height=0;clip.Opacity=0;}
+  bool open=expanded;
+  head.MouseLeftButtonUp+=(s,e)=>{open=!open;var ease=new System.Windows.Media.Animation.CubicEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseInOut};var dur=new Duration(TimeSpan.FromMilliseconds(280));
+   inner.Measure(new Size(clip.ActualWidth>0?clip.ActualWidth:600,double.PositiveInfinity));double full=inner.DesiredSize.Height,from=clip.ActualHeight;
+   clip.BeginAnimation(FrameworkElement.HeightProperty,null);clip.Height=from;var h=new System.Windows.Media.Animation.DoubleAnimation(from,open?full:0,dur){EasingFunction=ease};
+   if(open)h.Completed+=(s2,e2)=>{if(open){clip.BeginAnimation(FrameworkElement.HeightProperty,null);clip.Height=double.NaN;}};
+   clip.BeginAnimation(FrameworkElement.HeightProperty,h);clip.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(open?1:0,dur){EasingFunction=ease});
+   chevron.RenderTransform.BeginAnimation(RotateTransform.AngleProperty,new System.Windows.Media.Animation.DoubleAnimation(open?90:0,dur){EasingFunction=ease});};
+  var card=Glass(body);card.Margin=new Thickness(0,0,0,10);parent.Children.Add(card);return inner;
+ }
+ // Wraps the loose rows and buttons of every page (all but Home) into the same glass cards the Tools page uses.
+ void CardifyPages(){
+  foreach(var tab in tabs.Items.Cast<TabItem>()){
+   if((tab.Tag as string)=="Play")continue;var sv=tab.Content as ScrollViewer;var page=sv==null?null:sv.Content as StackPanel;if(page==null||page.Children.Count<3)continue;
+   var kids=page.Children.Cast<UIElement>().Skip(2).ToList();var keep=new List<UIElement>();StackPanel run=null;
+   foreach(var k in kids)page.Children.Remove(k);
+   Func<UIElement,bool> isCard=k=>k is Border||(k is Panel&&((Panel)k).Children.Cast<object>().Any(c=>c is Border))||k is Expander;
+   foreach(var k in kids){if(isCard(k)){run=null;keep.Add(k);}else{if(run==null){run=new StackPanel();var card=Glass(run);card.Margin=new Thickness(0,0,0,10);keep.Add(card);}run.Children.Add(k);}}
+   foreach(var k in keep)page.Children.Add(k);
+  }
+ }
  void Load(){
   if(busy)throw new Exception("Wait for the current task to finish.");
   firstRunMode=false;loadedConfiguration=false;save.IsEnabled=play.IsEnabled=false;((ContentControl)window.FindName("IntroHost")).Content=null;bannerUpdate=null;
@@ -206,10 +262,7 @@ partial class Launcher {
   home.Children.Clear();
   var profile=Config.Read(Updates.State(root,"dashboard.ini"));
   BuildReferenceDashboard(home,ini,profile);
-  var warmPanel=new DockPanel();
-  var warmButton=new Button{Content="Pre-Warm Now",FontSize=13,Padding=new Thickness(14,5,14,5),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0)};warmButton.Click+=(s,e)=>Guard(()=>Warm(true));DockPanel.SetDock(warmButton,Dock.Right);warmPanel.Children.Add(warmButton);
-  var warmText=new StackPanel{VerticalAlignment=VerticalAlignment.Center};warmText.Children.Add(new TextBlock{Text="Pre-Warm Shaders + Pipelines",Foreground=Brushes.White,FontSize=15,FontWeight=FontWeights.SemiBold});
-  warmText.Children.Add(new TextBlock{Text="Run once after installing or updating (5-12 min). Fewer stutters and no long first load.",Foreground=new SolidColorBrush(Color.FromRgb(232,222,240)),TextWrapping=TextWrapping.Wrap,FontSize=12});warmPanel.Children.Add(warmText);
+  var warmPanel=BuildWarmCard();
   var ultimatePanel=new StackPanel{VerticalAlignment=VerticalAlignment.Center};AddUltimateOption(ultimatePanel);
   var rrPanel=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
   bool rrOn=launchEnv.ContainsKey("LARP_FSR_RR")&&launchEnv["LARP_FSR_RR"]=="1";
@@ -286,13 +339,18 @@ partial class Launcher {
   AddOption(runtime,"Streaming budget (MB)","Default uses the game's own budget. Lower budgets can reduce texture quality.","stream_budget",new[]{"default","3000","4000","5000","6000"},options,"default");
   ButtonRow(controls,"Open keyboard bindings",()=>OpenFile(Path.Combine(root,"controls.ini")));
   var tools=Page("Tools","Warm the existing cache, inspect logs, or open configuration folders. Cache warming does not discover every pipeline in the world.");
-  ButtonRow(tools,"Warm recorded pipelines",()=>Warm(false));
-  ButtonRow(tools,"Scan shaders + warm pipelines",()=>Warm(true));
-  tools.Children.Add(new TextBlock{Text="Shader scanning reads the configured game folder. This runtime reports shader totals only after the scan; pipeline progress follows when available.",TextWrapping=TextWrapping.Wrap,Foreground=new SolidColorBrush(Color.FromRgb(232,222,240)),Margin=new Thickness(0,0,0,14)});
-  ButtonRow(tools,"Open cache folder",()=>OpenFolder("cache"));ButtonRow(tools,"Open save storage",()=>OpenFolder(Path.Combine("data","7952987A","storage")));
-  ButtonRow(tools,"Open logs folder",()=>OpenFolder("logs"));
-  ButtonRow(tools,"Open launcher folder (backups, downloads, state)",()=>{Updates.HomeDir(root,"Backups");OpenFolder(Updates.Home);});
-  ButtonRow(tools,"Delete launcher backups",()=>{RequireIdle();string dir=Path.Combine(root,Updates.Home,"Backups");if(!Directory.Exists(dir)||Directory.GetFileSystemEntries(dir).Length==0){MessageBox.Show(window,"There are no backups to delete.","Delete backups");return;}long bytes=new DirectoryInfo(dir).GetFiles("*",SearchOption.AllDirectories).Sum(f=>f.Length);if(MessageBox.Show(window,"Permanently delete every backup in "+dir+" ("+(bytes/1048576.0).ToString("0.0")+" MB)? Your game, saves, settings and shader cache are not touched. This can't be undone.","Delete backups",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;Directory.Delete(dir,true);Directory.CreateDirectory(dir);status.Text="Backups deleted ("+(bytes/1048576.0).ToString("0.0")+" MB freed).";});ButtonRow(tools,"Open settings.ini",()=>OpenFile(Settings));
+  tools.Children.Add(Glass(BuildWarmCard()));
+  var toolGrid=new System.Windows.Controls.Primitives.UniformGrid{Columns=3,Margin=new Thickness(0,6,0,0)};tools.Children.Add(toolGrid);
+  var cacheTools=ToolCard(toolGrid,"⚡  Cache","Warm-up options and the shader cache.");
+  var fileTools=ToolCard(toolGrid,"📂  Files & Logs","Saves, settings and game logs.");
+  var launcherTools=ToolCard(toolGrid,"🧹  Launcher","Backups, downloads and launcher state.");
+  ToolButton(cacheTools,"Warm recorded pipelines",()=>Warm(false));
+  ToolButton(cacheTools,"Scan shaders + warm pipelines",()=>Warm(true));
+  cacheTools.Children.Add(new TextBlock{Text="Scan reads your game folder for every shader; recorded warm-up only redoes what you have played.",TextWrapping=TextWrapping.Wrap,FontSize=11,Opacity=0.7,Margin=new Thickness(0,4,0,0)});
+  ToolButton(cacheTools,"Open cache folder",()=>OpenFolder("cache"));ToolButton(fileTools,"Open save storage",()=>OpenFolder(Path.Combine("data","7952987A","storage")));
+  ToolButton(fileTools,"Open logs folder",()=>OpenFolder("logs"));
+  ToolButton(launcherTools,"Open launcher folder",()=>{Updates.HomeDir(root,"Backups");OpenFolder(Updates.Home);});
+  ToolButton(launcherTools,"Delete launcher backups",()=>{RequireIdle();string dir=Path.Combine(root,Updates.Home,"Backups");if(!Directory.Exists(dir)||Directory.GetFileSystemEntries(dir).Length==0){MessageBox.Show(window,"There are no backups to delete.","Delete backups");return;}long bytes=new DirectoryInfo(dir).GetFiles("*",SearchOption.AllDirectories).Sum(f=>f.Length);if(MessageBox.Show(window,"Permanently delete every backup in "+dir+" ("+(bytes/1048576.0).ToString("0.0")+" MB)? Your game, saves, settings and shader cache are not touched. This can't be undone.","Delete backups",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;Directory.Delete(dir,true);Directory.CreateDirectory(dir);status.Text="Backups deleted ("+(bytes/1048576.0).ToString("0.0")+" MB freed).";});ToolButton(fileTools,"Open settings.ini",()=>OpenFile(Settings));
   rrGroup.Children.Add(new TextBlock{Text="What it does: replaces the game's own reflection clean-up with AMD's AI denoiser, so reflections on car paint, glass and wet roads come out sharper and less noisy. RX 9000 cards only. Tip: RR works on the reflections at the game's render size, so pair it with a higher Render scale override (1.0 or 0.77, in AMD FSR above) for the best result. At low render scale, reflections stay soft even with RR on, which is why some people 'can't see the difference'. Still being tuned by Sousa: in motion reflections can trail a little or go soft (see Motion stability). Turn it off again if something looks wrong.",Foreground=new SolidColorBrush(Color.FromRgb(200,185,215)),TextWrapping=TextWrapping.Wrap,FontSize=13,Margin=new Thickness(0,0,0,10)});
   AddRuntime(rrGroup,"Ray Regeneration","1 = on, 0 = off (game's own reflections).","LARP_FSR_RR",new[]{"0","1"},"0");
   AddRuntime(rrGroup,"Motion stability","0 = no trailing but blurry while moving, 1 = sharp but lags behind the camera. 0.5 is the middle.","LARP_FSR_RR_STABILITY",new[]{"0","0.25","0.5","0.75","1"},"0.5");
@@ -302,8 +360,8 @@ partial class Launcher {
   xessGroup.Children.Add(new TextBlock{Text="How to use XeSS: in Basic Settings set Upscaler = xess. For XeSS frame generation, in Advanced Settings set Frame generator = xess and Frame generation = 2x (smoothest/cleanest), 3x or 4x. The XeSS files already ship with Sousa's build 4 - nothing to install.",Foreground=new SolidColorBrush(Color.FromRgb(200,185,215)),TextWrapping=TextWrapping.Wrap,FontSize=13,Margin=new Thickness(0,0,0,10)});
   AddXessOption(xessGroup);
   ButtonRow(xessGroup,"Open XeSS DLL folder",()=>{Directory.CreateDirectory(Path.Combine(root,"bin","xess"));OpenFolder(Path.Combine("bin","xess"));});
-  ButtonRow(tools,"Show active FSR log lines",()=>{var log=Path.Combine(root,"logs","play.log.err");if(!File.Exists(log))log=Path.Combine(root,"logs","play.log");var lines=File.ReadAllLines(log).Where(l=>l.Contains("FSR:")||l.Contains("context made")||l.Contains("FSR at the start")).ToArray();MessageBox.Show(window,lines.Length==0?"No matching runtime lines yet.":string.Join("\n",lines.Skip(Math.Max(0,lines.Length-10))),"FSR runtime log");});
-  FeaturePages();
+  ToolButton(fileTools,"Show active FSR log lines",()=>{var log=Path.Combine(root,"logs","play.log.err");if(!File.Exists(log))log=Path.Combine(root,"logs","play.log");var lines=File.ReadAllLines(log).Where(l=>l.Contains("FSR:")||l.Contains("context made")||l.Contains("FSR at the start")).ToArray();MessageBox.Show(window,lines.Length==0?"No matching runtime lines yet.":string.Join("\n",lines.Skip(Math.Max(0,lines.Length-10))),"FSR runtime log");});
+  FeaturePages();CardifyPages();
   loadedConfiguration=true;tabs.SelectedIndex=0;status.Text="Loaded current settings. Save changes before launching.";Refresh();
  }
  string Summary(Dictionary<string,string> ini){
@@ -339,7 +397,7 @@ partial class Launcher {
  string Selected(string key){var f=fields.FirstOrDefault(x=>x.Key==key);return f==null?"default":(string)f.Box.SelectedItem;}
  void Launch(){
   if(firstRunMode){LaunchFirstSession();return;}
-  RequireIdle();Save();string gameFile=Path.Combine(root,"game-dir.txt");if(!File.Exists(gameFile))throw new Exception("Choose the game executable on the Play page first.");
+  RequireIdle();if(!WarmPrompt())return;Save();string gameFile=Path.Combine(root,"game-dir.txt");if(!File.Exists(gameFile))throw new Exception("Choose the game executable on the Play page first.");
   string game=File.ReadAllText(gameFile).Trim().Trim('"');if(!File.Exists(Path.Combine(game,"game_scarlett_master.exe"))&&!File.Exists(Path.Combine(game,"game.exe")))throw new Exception("The configured game folder no longer contains the game executable.");
   StartGameScript();status.Text="Launching Larp. Logs are in the logs folder.";
  }
@@ -379,7 +437,7 @@ partial class Launcher {
   }
   busy=true;process.Exited+=(s,e)=>{
    process.WaitForExit();int code=process.ExitCode;if(writer!=null)lock(logLock)writer.Dispose();
-   window.Dispatcher.BeginInvoke(new Action(()=>{busy=false;if(warm){warmClock.Stop();warmProgress.End(code);RenderWarm();}status.Text=(warm?"Cache warming":"Game session")+" ended. Exit code: "+code+". See logs for details.";if(!warm&&firstRunMode&&File.Exists(Settings)){try{Load();status.Text=code==0?"First-session setup complete. Graphics settings are ready.":"First session exited with code "+code+". Graphics settings loaded; check logs/play.log for the error.";}catch(Exception ex){status.Text="First session ended: "+ex.Message;}}Refresh();}));
+   window.Dispatcher.BeginInvoke(new Action(()=>{busy=false;if(warm){warmClock.Stop();warmProgress.End(code);RenderWarm();if(code==0&&!warmProgress.NoCatalog)WarmState.Record(root);RefreshWarmStatus();}else RefreshWarmStatus();status.Text=(warm?"Cache warming":"Game session")+" ended. Exit code: "+code+". See logs for details.";if(!warm&&firstRunMode&&File.Exists(Settings)){try{Load();status.Text=code==0?"First-session setup complete. Graphics settings are ready.":"First session exited with code "+code+". Graphics settings loaded; check logs/play.log for the error.";}catch(Exception ex){status.Text="First session ended: "+ex.Message;}}Refresh();}));
   };
   try{if(!process.Start())throw new Exception("Could not start Larp.");if(warm){process.BeginOutputReadLine();process.BeginErrorReadLine();}process.EnableRaisingEvents=true;Refresh();}
   catch{busy=false;if(writer!=null)writer.Dispose();if(warm){warmClock.Stop();warmProgress.End(-1);RenderWarm();}throw;}

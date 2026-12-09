@@ -1,6 +1,6 @@
 # SousaTrashBIN RDNA4 AMD Launcher
 
-![Launcher v1.2.0 home screen](docs/launcher-v1.2.0.webp)
+![Launcher v2.0.0 home screen](docs/launcher-v2.0.0.webp)
 
 An **unofficial Windows community launcher** for [SousaTrashBin’s Larp AMD RDNA 4 builds](https://github.com/SousaTrashBin/larp).
 
@@ -33,7 +33,8 @@ The launcher does not include the game or Larp runtime. Close the game before ch
 ## Features
 
 - Automatically checks SousaTrashBin’s GitHub releases at startup and every 30 minutes while the launcher is open for newer AMD/RDNA 4 runtime builds. Notifications and optional verified download/install are included; automatic checks can be disabled.
-- **New in v1.2.0: Intel XeSS** upscaling and XeSS frame generation (2x-4x), with an Intel XESS settings section and DLL installer. Built for SousaTrashBin's `v1.2.4-amd-full-4`.
+- **New in v2.0.0:** a full redesign. Home screen with Console profile, Controls (input mode + Xbox/PlayStation buttons), version and upscaler cards; **Shader and Pipeline status** cards (green Ready / amber Re-warm recommended / red Needs pre-warm) with a Pre-Warm button that changes by itself and a warning before PLAY when the cache is out of date; card-style pages with smooth collapsible sections; a redesigned Tools page; an animated IN GAME badge.
+- **Intel XeSS** upscaling and XeSS frame generation (2x-4x), with an Intel XESS settings section and DLL installer. Built for SousaTrashBin's `v1.2.4-amd-full-4`.
 - Home screen quick box for **AMD FSR Ray Regeneration** with its key settings (render scale, motion stability, glossy filter width) — every option explained in plain words with its default.
 - One-click **Pre-Warm Shaders + Pipelines** on the Home screen.
 - Collapsible side menu and quick-jump buttons for Controls, Saves and Trainers in the header.
