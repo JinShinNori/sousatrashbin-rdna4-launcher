@@ -1,6 +1,7 @@
 # Launcher v2.0.2 (hotfix)
 
 - **Fixed:** the launcher could stay stuck on the "First Run" screen even after the game had been played. Some Larp setups save the game's settings in `%LOCALAPPDATA%\larp\data` instead of the Larp folder, and the launcher only looked in the Larp folder. It now checks both.
+- **Added:** launcher version at the top: shows your version and the latest one. If a newer launcher is out, the button turns into "Get vX" and opens the download page.
 - **Added:** the First Run screen shows which Larp installation was found, warns you if it isn't SousaTrashBin's AMD build, and says where your settings are kept.
 
 # Launcher v2.0.1 (hotfix)

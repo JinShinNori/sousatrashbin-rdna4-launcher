@@ -49,6 +49,7 @@ namespace LarpDashboard {partial class Launcher {
  void InitReferenceDesign(){
   ((Button)window.FindName("NavToggle")).Click+=(s,e)=>ToggleNav();
   ((Button)window.FindName("JumpSaves")).Click+=(s,e)=>SelectPage("Saves");
+  if(window.FindName("VersionCheck") is Button&&((Button)window.FindName("VersionCheck")).Tag==null){((Button)window.FindName("VersionCheck")).Tag="wired";SetupLauncherVersion();}
   ((Button)window.FindName("JumpTrainers")).Click+=(s,e)=>SelectPage("Trainers");
   ((Image)window.FindName("WindowBackdrop")).Source=BrandImage("WorldBackground.png");((Image)window.FindName("HeaderLogo")).Source=BrandImage("BrandLogo.png");((Button)window.FindName("Browse")).Background=(Brush)window.FindResource("Sunset");((Button)window.FindName("Reload")).Background=(Brush)window.FindResource("Sunset");
   tabs.SelectionChanged+=(s,e)=>{if(e.Source!=tabs)return;window.Dispatcher.BeginInvoke(new Action(()=>{var tab=tabs.SelectedItem as TabItem;if(tab==null)return;var content=tab.Content as FrameworkElement;if(content!=null){var motion=new TranslateTransform(0,10);content.RenderTransform=motion;content.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(200)));motion.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(10,0,TimeSpan.FromMilliseconds(200)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});}MoveNav(tab);}));};
