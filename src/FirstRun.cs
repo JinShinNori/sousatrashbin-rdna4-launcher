@@ -14,7 +14,8 @@ partial class Launcher {
  void PrepareFirstRun(){
   firstRunMode=true;loadedConfiguration=false;tabs.Items.Clear();fields.Clear();trainerCards.Clear();autoCheck=null;updateEpoch++;
   var setup=Page("First session","Choose a console profile and your game executable, then press PLAY. Larp creates its configuration during this first session.");
-  setup.Children.Add(new TextBlock{Text="Your Larp installation is ready. Let’s connect your game.",FontSize=19,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,20)});
+  setup.Children.Add(new TextBlock{Text="Your Larp installation is ready. Let’s connect your game.",FontSize=19,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,6)});
+  setup.Children.Add(new TextBlock{Text=InstallNote(),TextWrapping=TextWrapping.Wrap,FontSize=12.5,Opacity=0.85,Margin=new Thickness(0,0,0,18)});
   var prefs=Config.Read(Updates.State(root,"dashboard.ini"));
   console=Row(setup,"Console profile","Series X uses the higher console profile. Series S uses the lighter console profile.",new[]{"Series X","Series S"},prefs.ContainsKey("launcher/console")?prefs["launcher/console"]:"Series X");
   AddUltimateOption(setup);

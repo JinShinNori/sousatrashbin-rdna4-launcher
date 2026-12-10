@@ -1,3 +1,8 @@
+# Launcher v2.0.2 (hotfix)
+
+- **Fixed:** the launcher could stay stuck on the "First Run" screen even after the game had been played. Some Larp setups save the game's settings in `%LOCALAPPDATA%\larp\data` instead of the Larp folder, and the launcher only looked in the Larp folder. It now checks both.
+- **Added:** the First Run screen shows which Larp installation was found, warns you if it isn't SousaTrashBin's AMD build, and says where your settings are kept.
+
 # Launcher v2.0.1 (hotfix)
 
 - **Fixed:** "The remote server returned an error: (403) Forbidden" when checking for updates. GitHub limits update checks to 60 per hour per internet connection (shared Wi-Fi, VPNs, or clicking Check a few times). The launcher now remembers the last result and reads Sousa's public releases page when GitHub blocks the check.
