@@ -37,7 +37,6 @@ The launcher does not include the game or Larp runtime. Close the game before ch
 - **Intel XeSS** upscaling and XeSS frame generation (2x-4x), with an Intel XESS settings section and DLL installer. Built for SousaTrashBin's `v1.2.4-amd-full-4`.
 - Home screen quick box for **AMD FSR Ray Regeneration** with its key settings (render scale, motion stability, glossy filter width) — every option explained in plain words with its default.
 - One-click **Pre-Warm Shaders + Pipelines** on the Home screen.
-- Collapsible side menu and quick-jump buttons for Controls, Saves and Trainers in the header.
 - Settings grouped into collapsible sections (Basic, Advanced, AMD FSR, Ray Regeneration, HUD, Intel XESS; Graphics by Shadows, Textures, Lighting and more).
 - Everything the launcher creates (backups, downloads, state, logs) lives in one folder, `Larp/SousaTrashBIN RDNA4 AMD/` (`Backups`, `Downloads`, `State`, `Logs`), with a **Delete launcher backups** button in Tools.
 - Dashboard with console profile, installed runtime version and upscaler summary.
