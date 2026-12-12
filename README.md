@@ -6,6 +6,8 @@ An **unofficial Windows community launcher** for [SousaTrashBin’s Larp AMD RDN
 
 **Runtime credit goes to SousaTrashBin and the Larp upstream contributors.** 
 
+**This Launcher is not mandatory, this is for users who want an easy way to edit their settings, load their saves from other launchers, and autochecks Sousa's Builds (Including RC's)**
+
 ## Why This Launcher?
 
 This launcher brings common quality-of-life tools into one interface: checking for new SousaTrashBin AMD/RDNA 4 builds, downloading updates, warming shaders and recorded pipelines, managing trainers, and backing up or transferring saves between installations.
