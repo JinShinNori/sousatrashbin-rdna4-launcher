@@ -18,50 +18,45 @@ public sealed class Release {
  public string Tag,Name,Page,Notes,AssetName,AssetUrl,Digest,ExeHash;public DateTime Published;public long Size;public bool Experimental;
 }
 public static class Updates {
- public const string Page="https://github.com/SousaTrashBin/larp/releases";
+ // Official runtime releases live on a Forgejo server (the old GitHub project was taken down).
+ public const string Host="git.gtahub.st",RepoPath="/sousanamain/larp";
+ public const string Page="https://git.gtahub.st/sousanamain/larp/releases";
+ public const string ApiBase="https://git.gtahub.st/api/v1/repos/sousanamain/larp";
  public static string Hash(string path){using(var sha=SHA256.Create())using(var f=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant();}
  internal static WebClient Client(){ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;var client=new WebClient();client.Headers[HttpRequestHeader.UserAgent]="SousaTrashBin-AMD-Unofficial-Launcher/2.0";client.Headers[HttpRequestHeader.Accept]="application/vnd.github+json";return client;}
- public static bool SafeDownloadUrl(string value){Uri u;return Uri.TryCreate(value,UriKind.Absolute,out u)&&u.Scheme=="https"&&u.Host.Equals("github.com",StringComparison.OrdinalIgnoreCase)&&u.AbsolutePath.StartsWith("/SousaTrashBin/larp/releases/download/",StringComparison.OrdinalIgnoreCase)&&string.IsNullOrEmpty(u.UserInfo);}
+ public static bool SafeDownloadUrl(string value){Uri u;return Uri.TryCreate(value,UriKind.Absolute,out u)&&u.Scheme=="https"&&u.Host.Equals(Host,StringComparison.OrdinalIgnoreCase)&&u.IsDefaultPort&&u.AbsolutePath.StartsWith(RepoPath+"/releases/download/",StringComparison.OrdinalIgnoreCase)&&string.IsNullOrEmpty(u.UserInfo);}
  public static List<Release> Parse(string json){
   var all=(object[])new JavaScriptSerializer{MaxJsonLength=8*1024*1024}.DeserializeObject(json);var releases=new List<Release>();
   foreach(Dictionary<string,object> item in all){
    if((bool)item["draft"])continue;var r=new Release{Tag=(string)item["tag_name"],Name=(string)item["name"],Page=(string)item["html_url"],Notes=item["body"] as string??"",Experimental=(bool)item["prerelease"],Published=DateTime.Parse((string)item["published_at"],null,System.Globalization.DateTimeStyles.AdjustToUniversal)};
    var assets=((object[])item["assets"]).Cast<Dictionary<string,object>>().Where(asset=>Regex.IsMatch((string)asset["name"],@"windows.*UPDATE\.zip$",RegexOptions.IgnoreCase)).ToArray();
    if(assets.Length==0)assets=((object[])item["assets"]).Cast<Dictionary<string,object>>().Where(asset=>Regex.IsMatch((string)asset["name"],@"windows.*FULL\.zip$",RegexOptions.IgnoreCase)).ToArray();
-   if(assets.Length!=1)continue;var a=assets[0];r.AssetName=(string)a["name"];r.AssetUrl=(string)a["browser_download_url"];r.Digest=a.ContainsKey("digest")?a["digest"] as string:null;r.Size=Convert.ToInt64(a["size"]);
+   if(assets.Length!=1)continue;var a=assets[0];r.AssetName=(string)a["name"];r.AssetUrl=(string)a["browser_download_url"];r.Digest=a.ContainsKey("digest")?a["digest"] as string:null;if(string.IsNullOrEmpty(r.Digest)){string h=NotesHash(r.Notes,r.AssetName);if(h!=null)r.Digest="sha256:"+h;}r.Size=Convert.ToInt64(a["size"]);
    var m=Regex.Match(r.Notes,@"bin[\\/]+larp\.exe[^\r\n]{0,100}?([0-9A-Fa-f]{64})",RegexOptions.IgnoreCase);if(m.Success)r.ExeHash=m.Groups[1].Value.ToLowerInvariant();
    if(SafeDownloadUrl(r.AssetUrl))releases.Add(r);
   }return releases.OrderByDescending(r=>r.Published).ToList();
  }
- // GitHub's API allows 60 calls an hour per internet connection and answers 403 after that (shared Wi-Fi, VPNs).
- // So: remember the last good answer, and when the API refuses, read the public releases feed instead (no such limit).
- static string CachePath{get{string d=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SousaTrashBIN RDNA4 AMD");Directory.CreateDirectory(d);return Path.Combine(d,"releases-cache.json");}}
+ // Forgejo's release API has no per-asset "digest" field, so the SHA-256 of each ZIP is read from the package list the
+ // maintainer publishes in the release notes. A ZIP without a published hash is never downloaded or installed by the launcher.
+ internal static string NotesHash(string notes,string assetName){
+  if(string.IsNullOrEmpty(notes)||string.IsNullOrEmpty(assetName))return null;
+  int from=0;
+  while(from<notes.Length){
+   int i=notes.IndexOf(assetName,from,StringComparison.OrdinalIgnoreCase);if(i<0)return null;
+   string seg=notes.Substring(i+assetName.Length);int next=seg.IndexOf(".zip",StringComparison.OrdinalIgnoreCase);if(next>=0)seg=seg.Substring(0,next);if(seg.Length>700)seg=seg.Substring(0,700);
+   var m=Regex.Match(seg,@"SHA-?256[^0-9A-Fa-f]{0,24}([0-9A-Fa-f]{64})(?![0-9A-Fa-f])",RegexOptions.IgnoreCase);if(m.Success)return m.Groups[1].Value.ToLowerInvariant();
+   from=i+assetName.Length;
+  }
+  return null;
+ }
+ // Remember the last good answer; if the server refuses (403/429, e.g. a shared connection), fall back to it.
+ static string CachePath{get{string d=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SousaTrashBIN RDNA4 AMD");Directory.CreateDirectory(d);return Path.Combine(d,"releases-cache-gtahub.json");}}
  public static async Task<List<Release>> Fetch(){
-  WebException limited=null;
-  try{string json;using(var client=Client())json=await client.DownloadStringTaskAsync(new Uri("https://api.github.com/repos/SousaTrashBin/larp/releases?per_page=30"));var list=Parse(json);try{File.WriteAllText(CachePath,json);}catch{}return list;}
-  catch(WebException e){var resp=e.Response as HttpWebResponse;if(resp==null||((int)resp.StatusCode!=403&&(int)resp.StatusCode!=429))throw;limited=e;}
-  List<Release> feed=null;try{feed=await FetchFromFeed();}catch{}
-  if(feed!=null&&feed.Count>0){MergeCached(feed);return feed;}
-  if(File.Exists(CachePath))return Parse(File.ReadAllText(CachePath));
-  throw new Exception("GitHub is limiting update checks from your internet connection right now (too many checks in the last hour). Wait a bit and try again, or download from "+Page);
+  try{string json;using(var client=Client()){client.Headers[HttpRequestHeader.Accept]="application/json";json=await client.DownloadStringTaskAsync(new Uri(ApiBase+"/releases?limit=30"));}var list=Parse(json);try{File.WriteAllText(CachePath,json);}catch{}return list;}
+  catch(WebException e){var resp=e.Response as HttpWebResponse;if(resp==null||((int)resp.StatusCode!=403&&(int)resp.StatusCode!=429))throw;}
+  if(File.Exists(CachePath)){var cached=Parse(File.ReadAllText(CachePath));if(cached.Count>0)return cached;}
+  throw new Exception(Host+" is limiting update checks from your internet connection right now. Wait a bit and try again, or download from "+Page);
  }
- static async Task<List<Release>> FetchFromFeed(){
-  var list=new List<Release>();string atom;
-  using(var c=new WebClient()){c.Headers[HttpRequestHeader.UserAgent]="SousaTrashBin-AMD-Unofficial-Launcher/2.0";atom=await c.DownloadStringTaskAsync(new Uri(Page+".atom"));}
-  XNamespace ns="http://www.w3.org/2005/Atom";
-  foreach(var entry in XDocument.Parse(atom).Root.Elements(ns+"entry").Take(10)){
-   var link=entry.Elements(ns+"link").Select(l=>(string)l.Attribute("href")).FirstOrDefault()??"";string tag=Uri.UnescapeDataString(link.Substring(link.LastIndexOf('/')+1));if(tag.Length==0)continue;
-   string html;using(var c=new WebClient()){c.Headers[HttpRequestHeader.UserAgent]="SousaTrashBin-AMD-Unofficial-Launcher/2.0";html=await c.DownloadStringTaskAsync(new Uri(Page+"/expanded_assets/"+Uri.EscapeDataString(tag)));}
-   var hrefs=Regex.Matches(html,"href=\"(/SousaTrashBin/larp/releases/download/[^\"]+)\"").Cast<Match>().Select(m=>"https://github.com"+m.Groups[1].Value).Distinct().ToList();
-   var asset=hrefs.FirstOrDefault(h=>Regex.IsMatch(h,@"windows.*UPDATE\.zip$",RegexOptions.IgnoreCase))??hrefs.FirstOrDefault(h=>Regex.IsMatch(h,@"windows.*FULL\.zip$",RegexOptions.IgnoreCase));if(asset==null||!SafeDownloadUrl(asset))continue;
-   string notes="";var content=entry.Element(ns+"content");if(content!=null)notes=Regex.Replace(System.Net.WebUtility.HtmlDecode(content.Value),"<[^>]+>"," ");
-   var r=new Release{Tag=tag,Name=(string)entry.Element(ns+"title")??tag,Page=link,Notes=notes,Experimental=false,Published=DateTime.Parse((string)entry.Element(ns+"updated"),null,System.Globalization.DateTimeStyles.AdjustToUniversal),AssetUrl=asset,AssetName=Uri.UnescapeDataString(asset.Substring(asset.LastIndexOf('/')+1))};
-   var m2=Regex.Match(notes,@"larp\.exe[^\r\n]{0,100}?([0-9A-Fa-f]{64})",RegexOptions.IgnoreCase);if(m2.Success)r.ExeHash=m2.Groups[1].Value.ToLowerInvariant();
-   list.Add(r);
-  }return list.OrderByDescending(r=>r.Published).ToList();
- }
- // Sizes and checksums only come from the API; borrow them from the last good answer when the tag matches.
- static void MergeCached(List<Release> feed){try{if(!File.Exists(CachePath))return;var old=Parse(File.ReadAllText(CachePath));foreach(var r in feed){var o=old.FirstOrDefault(x=>x.Tag==r.Tag&&x.AssetUrl==r.AssetUrl);if(o!=null){r.Size=o.Size;r.Digest=o.Digest;r.Experimental=o.Experimental;if(r.ExeHash==null)r.ExeHash=o.ExeHash;}}}catch{}}
  public static string Installed(string root){string path=Path.Combine(root,"BUILD.txt");return File.Exists(path)?File.ReadLines(path).FirstOrDefault()??"Unknown build":"Unknown build";}
  public static string Compare(string root,Release release){
   string exe=Path.Combine(root,"bin","larp.exe");if(!File.Exists(exe))return "unknown";string hash=Hash(exe);
@@ -82,11 +77,11 @@ public static class Updates {
  }
  public static Task<string> Download(string root,Release r,Action<int,string> progress){return DownloadVerified(root,r,progress,SafeDownloadUrl);}
  internal static async Task<string> DownloadVerified(string root,Release r,Action<int,string> progress,Func<string,bool> trusted){
-  if(!trusted(r.AssetUrl))throw new Exception("The download URL is outside the selected project's official GitHub releases.");
-  if(r.Digest==null||!Regex.IsMatch(r.Digest,@"^sha256:[0-9a-fA-F]{64}$"))throw new Exception("Can't verify this download right now (GitHub is limiting update checks from your connection, or the release has no checksum). Try again in about an hour, or download it from the release page.");
+  if(!trusted(r.AssetUrl))throw new Exception("The download URL is outside the project's official releases page ("+Host+").");
+  if(r.Digest==null||!Regex.IsMatch(r.Digest,@"^sha256:[0-9a-fA-F]{64}$"))throw new Exception("Can't verify this download: the release doesn't publish a SHA-256 for this ZIP (or the update check was rate-limited). Nothing was downloaded. Get it from the release page instead.");
   string folder=Inside(root,Home+"/Downloads");Directory.CreateDirectory(folder);
   string safe=Regex.Replace(r.Tag+"-"+r.AssetName,@"[^a-zA-Z0-9._-]","_");string target=Inside(root,Home+"/Downloads/"+safe+"-UPDATE.zip"),part=Inside(root,Home+"/Downloads/"+safe+"-UPDATE.zip.part");
-  using(var client=Client()){client.DownloadProgressChanged+=(s,e)=>progress(e.ProgressPercentage,string.Format("Downloading {0:N1} / {1:N1} MB",e.BytesReceived/1048576.0,Math.Max(0,e.TotalBytesToReceive)/1048576.0));await client.DownloadFileTaskAsync(new Uri(r.AssetUrl),part);}
+  using(var client=Client()){client.Headers[HttpRequestHeader.Accept]="application/octet-stream";client.DownloadProgressChanged+=(s,e)=>progress(e.ProgressPercentage,string.Format("Downloading {0:N1} / {1:N1} MB",e.BytesReceived/1048576.0,Math.Max(0,e.TotalBytesToReceive)/1048576.0));await client.DownloadFileTaskAsync(new Uri(r.AssetUrl),part);}
   if(new FileInfo(part).Length!=r.Size||Hash(part)!=r.Digest.Substring(7).ToLowerInvariant()){File.Delete(part);throw new Exception("Downloaded archive failed size/SHA-256 verification. Nothing was installed.");}
   if(File.Exists(target))File.Delete(target);File.Move(part,target);progress(100,"Download verified. Ready to install.");return target;
  }

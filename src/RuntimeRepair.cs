@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Linq;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -16,11 +17,12 @@ public static class RuntimeRepair {
   string installed=Updates.Hash(Updates.Inside(root,"bin/larp.exe"));
   var history=await Updates.Fetch();var match=history.FirstOrDefault(r=>r.ExeHash==installed);
   if(match==null)throw new Exception("Cannot verify an official release matching this runtime EXE. Repair aborted. Use the matching FULL package manually.");
-  string json;using(var c=Updates.Client())json=await c.DownloadStringTaskAsync(new Uri("https://api.github.com/repos/SousaTrashBin/larp/releases/tags/"+Uri.EscapeDataString(match.Tag)));
+  string json;using(var c=Updates.Client()){c.Headers[HttpRequestHeader.Accept]="application/json";json=await c.DownloadStringTaskAsync(new Uri(Updates.ApiBase+"/releases/tags/"+Uri.EscapeDataString(match.Tag)));}
   var item=(Dictionary<string,object>)new JavaScriptSerializer{MaxJsonLength=8*1024*1024}.DeserializeObject(json);
   var assets=((object[])item["assets"]).Cast<Dictionary<string,object>>().Where(a=>System.Text.RegularExpressions.Regex.IsMatch((string)a["name"],@"windows.*FULL\.zip$",System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToArray();
   if(assets.Length!=1)throw new Exception("No unique matching FULL package found.");var a1=assets[0];
-  return new Release{Tag=match.Tag,ExeHash=installed,AssetName=(string)a1["name"],AssetUrl=(string)a1["browser_download_url"],Digest=a1.ContainsKey("digest")?a1["digest"] as string:null,Size=Convert.ToInt64(a1["size"])};
+  string digest=a1.ContainsKey("digest")?a1["digest"] as string:null;if(string.IsNullOrEmpty(digest)){string h=Updates.NotesHash(item.ContainsKey("body")?item["body"] as string:null,(string)a1["name"]);if(h!=null)digest="sha256:"+h;}
+  return new Release{Tag=match.Tag,ExeHash=installed,AssetName=(string)a1["name"],AssetUrl=(string)a1["browser_download_url"],Digest=digest,Size=Convert.ToInt64(a1["size"])};
  }
  public static int Install(string root,Release release,string archive){
   Updates.RequireStopped(root);

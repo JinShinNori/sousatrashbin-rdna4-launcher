@@ -110,7 +110,7 @@ partial class Launcher {
   string build=Updates.Installed(root);bool sousa=build.IndexOf("amd",StringComparison.OrdinalIgnoreCase)>=0;
   bool ownData=false;try{ownData=System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(Path.Combine(root,"bin","launch.ps1")),@"(?m)^\s*\$env:LARP_DATA_DIR\s*=");}catch{}
   string line="Larp installation: "+build+" in "+root+".";
-  if(!sousa)line+=" This doesn't look like SousaTrashBin's AMD build. Install v1.2.4-amd-full-4 (Updates page, or github.com/SousaTrashBin/larp/releases) for every option here to work.";
+  if(!sousa)line+=" This doesn't look like SousaTrashBin's AMD build. Install SousaTrashBin's AMD build (Updates page, or git.gtahub.st/sousanamain/larp/releases) for every option here to work.";
   else if(!ownData)line+=" This Larp saves its settings in "+Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"larp","data")+" instead of this folder; the launcher reads them from there.";
   return line;
  }
@@ -198,7 +198,7 @@ partial class Launcher {
  Expander SetupGuide(bool expanded){
   var steps=new StackPanel{Margin=new Thickness(0,14,0,0)};
   string[] text={
-   "1. Download and extract the FULL Windows package from SousaTrashBin’s GitHub releases. This launcher does not include Larp or the game.",
+   "1. Download and extract the FULL Windows package from SousaTrashBin’s official releases page. This launcher does not include Larp or the game.",
    "2. Put SousaTrashBIN RDNA4 AMD.exe in that Larp folder, beside series-x.cmd. Launcher Location accepts this Larp folder or its bin folder containing larp.exe—not the separate game-files folder.",
    "3. If this is a new installation, select Series S or Series X and choose game_scarlett_master.exe (or game.exe) on the First session page. Press PLAY to launch directly; Larp creates its configuration automatically.",
    "4. In this launcher, Browse to your Larp folder or its bin folder and click Load. Use Select game executable under First Time Setup if you need to change the game location.",
