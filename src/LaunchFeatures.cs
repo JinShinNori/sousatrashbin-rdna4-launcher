@@ -17,7 +17,7 @@ partial class Launcher {
  CheckBox autoCheck,experimental;ListBox saveLocations;DispatcherTimer updateTimer;
  void FeaturePages(){
   latestRelease=null;downloadedArchive=null;updateEpoch++;
-  var page=Page("Updates","Unofficial launcher for SousaTrashBin’s AMD runtime. Downloads come directly from that repository’s GitHub releases.");
+  var page=Page("Updates","Unofficial launcher for SousaTrashBin’s AMD runtime. Downloads come directly from the project’s official releases page (git.gtahub.st).");
   var prefs=Config.Read(Updates.State(root,"dashboard.ini"));
   autoCheck=new CheckBox{Content="Check at startup and every 30 minutes while this launcher is open",IsChecked=!prefs.ContainsKey("updates/auto_check")||prefs["updates/auto_check"]=="true",Margin=new Thickness(0,0,0,12)};
   experimental=new CheckBox{Content="Include experimental / prerelease builds",IsChecked=prefs.ContainsKey("updates/experimental")&&prefs["updates/experimental"]=="true",Margin=new Thickness(0,0,0,20)};
@@ -30,7 +30,7 @@ partial class Launcher {
   downloadButton=new Button{Content="Download update ZIP",HorizontalAlignment=HorizontalAlignment.Left,IsEnabled=false,Margin=new Thickness(0,0,0,12)};downloadButton.Click+=async(s,e)=>await DownloadUpdate(false);page.Children.Add(downloadButton);
   installButton=new Button{Content="Download & install update",HorizontalAlignment=HorizontalAlignment.Left,IsEnabled=false,Margin=new Thickness(0,0,0,12)};installButton.Click+=async(s,e)=>await DownloadUpdate(true);page.Children.Add(installButton);
   ButtonRow(page,"Read release notes",()=>{if(latestRelease==null)throw new Exception("Check for updates first.");var notes=new Window{Title=latestRelease.Tag+" — release notes",Owner=window,Width=780,Height=580,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=new TextBox{Text=latestRelease.Notes,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(20)}};notes.ShowDialog();});
-  ButtonRow(page,"Open GitHub releases",()=>Process.Start(Updates.Page));
+  ButtonRow(page,"Open releases page",()=>Process.Start(Updates.Page));
   downloadBar=new ProgressBar{Height=8,BorderThickness=new Thickness(0),Minimum=0,Maximum=100,Foreground=new SolidColorBrush(Color.FromRgb(255,160,161)),Background=new SolidColorBrush(Color.FromRgb(80,46,72)),Margin=new Thickness(0,8,0,14)};page.Children.Add(downloadBar);
   page.Children.Add(new TextBlock{Text="Install only when the game is closed. The updater verifies the ZIP checksum, backs up replaced files, and preserves saves, cache, mods, graphics configuration, Ultimate Edition and pipeline-wait settings. Installation replaces your runtime EXE, including custom runtime patches. This updates Larp, not this launcher itself.",TextWrapping=TextWrapping.Wrap,Foreground=new SolidColorBrush(Color.FromRgb(232,222,240))});
   AddRepairOption(page);
@@ -82,7 +82,7 @@ partial class Launcher {
  }
  async Task CheckUpdates(bool manual){
   if(checkingUpdate||busy)return;checkingUpdate=true;int epoch=updateEpoch;string folder=root;bool include=experimental.IsChecked==true;
-  checkButton.IsEnabled=false;updateNotice.Text="Checking GitHub releases…";if(bannerUpdate!=null)bannerUpdate.Text="Current version: checking for updates…";downloadBar.IsIndeterminate=true;
+  checkButton.IsEnabled=false;updateNotice.Text="Checking for updates…";if(bannerUpdate!=null)bannerUpdate.Text="Current version: checking for updates…";downloadBar.IsIndeterminate=true;
   try{
    var releases=await Updates.Fetch();if(epoch!=updateEpoch)return;
    var release=releases.FirstOrDefault(r=>include||!r.Experimental);if(release==null)throw new Exception("No unambiguous Windows update ZIP found. Open the releases page to review packages.");
@@ -91,9 +91,9 @@ partial class Launcher {
    if(bannerUpdate!=null){bannerUpdate.Text=state=="current"?"Current version: Latest · "+release.Tag:state=="update"?"● Update available · "+release.Tag+" — open Updates":state=="ahead"?"Current version: newer than latest release":"Current version: unverified · Latest: "+release.Tag;bannerUpdate.Visibility=Visibility.Visible;}
    updateNotice.Text=state=="current"?"You’re up to date.":state=="update"?"Update available: "+release.Tag:state=="ahead"?"Your installed version is newer than this release.":"Latest release: "+release.Tag+" — installed EXE differs; review before replacing.";
    releaseInfo.Text="Installed: "+Updates.Installed(folder)+"\nLatest: "+release.Tag+" · "+release.Published.ToLocalTime().ToString("g")+"\n"+release.AssetName+" · "+(release.Size/1048576.0).ToString("F1")+" MB";
-   bool verified=!string.IsNullOrEmpty(release.Digest)&&System.Text.RegularExpressions.Regex.IsMatch(release.Digest,@"^sha256:[0-9a-fA-F]{64}$");downloadButton.IsEnabled=verified;installButton.IsEnabled=verified&&state!="current"&&state!="ahead";
+   bool verified=!string.IsNullOrEmpty(release.Digest)&&System.Text.RegularExpressions.Regex.IsMatch(release.Digest,@"^sha256:[0-9a-fA-F]{64}$");downloadButton.IsEnabled=verified;installButton.IsEnabled=verified&&state!="current"&&state!="ahead";if(!verified)updateNotice.Text+="\nThis release doesn’t publish a SHA-256 for its ZIP, so the launcher can’t verify it. Use “Open releases page” to download it manually.";
    if(state=="update"){status.Text="Update available: "+release.Tag+". Open Updates to download or install.";window.Title="SousaTrashBIN RDNA4 AMD — update available";if(!manual&&notifiedTag!=release.Tag){notifiedTag=release.Tag;if(updateTray==null){updateTray=new System.Windows.Forms.NotifyIcon{Icon=System.Drawing.SystemIcons.Information,Text="SousaTrashBIN RDNA4 AMD",Visible=true};updateTray.BalloonTipClicked+=(s,e)=>{window.Activate();tabs.SelectedIndex=notificationPage;};}notificationPage=8;updateTray.ShowBalloonTip(7000,"SousaTrashBIN RDNA4 AMD update",release.Tag+" is available. Open Updates to review and install.",System.Windows.Forms.ToolTipIcon.Info);}}
-  }catch(Exception ex){if(epoch==updateEpoch){updateNotice.Text="Update check unavailable: "+ex.Message;if(bannerUpdate!=null)bannerUpdate.Text="Current version: update check unavailable — try Updates";if(manual)status.Text="Couldn’t check GitHub. Your installation is unchanged.";}}
+  }catch(Exception ex){if(epoch==updateEpoch){updateNotice.Text="Update check unavailable: "+ex.Message;if(bannerUpdate!=null)bannerUpdate.Text="Current version: update check unavailable — try Updates";if(manual)status.Text="Couldn’t check for updates. Your installation is unchanged.";}}
   finally{checkingUpdate=false;if(epoch==updateEpoch){checkButton.IsEnabled=true;downloadBar.IsIndeterminate=false;}}
  }
  async Task DownloadUpdate(bool install){
