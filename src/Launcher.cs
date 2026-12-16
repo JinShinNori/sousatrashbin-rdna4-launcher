@@ -97,23 +97,7 @@ partial class Launcher {
  WarmProgress warmProgress;readonly Stopwatch warmClock=new Stopwatch();readonly Queue<string> warmLines=new Queue<string>();
  string root; ComboBox console; CheckBox intro; Process child; bool busy,loadedConfiguration;
  Dictionary<string,string> launchEnv=new Dictionary<string,string>();
- // Larp keeps its data in <Larp>\data when launch.ps1 sets LARP_DATA_DIR (Sousa's build does);
- // otherwise in %LOCALAPPDATA%\larp\data. Use whichever holds the game's settings.
- string DataDir {get{
-  string local=Path.Combine(root,"data");if(File.Exists(Path.Combine(local,"7952987A","settings.ini")))return local;
-  try{string script=Path.Combine(root,"bin","launch.ps1");if(File.Exists(script)){var m=System.Text.RegularExpressions.Regex.Match(File.ReadAllText(script),@"(?m)^\s*\$env:LARP_DATA_DIR\s*=\s*'([^']+)'");if(m.Success&&File.Exists(Path.Combine(m.Groups[1].Value,"7952987A","settings.ini")))return m.Groups[1].Value;}}catch{}
-  string user=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"larp","data");if(File.Exists(Path.Combine(user,"7952987A","settings.ini")))return user;
-  return local;}}
- string Settings {get{return Path.Combine(DataDir,"7952987A","settings.ini");}}
- // Plain-words check of the selected Larp folder, shown on the first-session screen and in the status bar.
- string InstallNote(){
-  string build=Updates.Installed(root);bool sousa=build.IndexOf("amd",StringComparison.OrdinalIgnoreCase)>=0;
-  bool ownData=false;try{ownData=System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(Path.Combine(root,"bin","launch.ps1")),@"(?m)^\s*\$env:LARP_DATA_DIR\s*=");}catch{}
-  string line="Larp installation: "+build+" in "+root+".";
-  if(!sousa)line+=" This doesn't look like SousaTrashBin's AMD build. Install v1.2.4-amd-full-4 (Updates page, or github.com/SousaTrashBin/larp/releases) for every option here to work.";
-  else if(!ownData)line+=" This Larp saves its settings in "+Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"larp","data")+" instead of this folder; the launcher reads them from there.";
-  return line;
- }
+ string Settings {get{return Path.Combine(root,"data","7952987A","settings.ini");}}
  TextBlock bannerUpdate;
  Border CreateHero(){
   var banner=(Border)XamlReader.Parse(Resource("Hero.xaml"));
@@ -198,7 +182,7 @@ partial class Launcher {
  Expander SetupGuide(bool expanded){
   var steps=new StackPanel{Margin=new Thickness(0,14,0,0)};
   string[] text={
-   "1. Download and extract the FULL Windows package from SousaTrashBin’s GitHub releases. This launcher does not include Larp or the game.",
+   "1. Download and extract the FULL Windows package from SousaTrashBin’s larp releases page (git.gtahub.st). This launcher does not include Larp or the game.",
    "2. Put SousaTrashBIN RDNA4 AMD.exe in that Larp folder, beside series-x.cmd. Launcher Location accepts this Larp folder or its bin folder containing larp.exe—not the separate game-files folder.",
    "3. If this is a new installation, select Series S or Series X and choose game_scarlett_master.exe (or game.exe) on the First session page. Press PLAY to launch directly; Larp creates its configuration automatically.",
    "4. In this launcher, Browse to your Larp folder or its bin folder and click Load. Use Select game executable under First Time Setup if you need to change the game location.",
@@ -363,7 +347,7 @@ partial class Launcher {
   ToolButton(cacheTools,"Warm recorded pipelines",()=>Warm(false));
   ToolButton(cacheTools,"Scan shaders + warm pipelines",()=>Warm(true));
   cacheTools.Children.Add(new TextBlock{Text="Scan reads your game folder for every shader; recorded warm-up only redoes what you have played.",TextWrapping=TextWrapping.Wrap,FontSize=11,Opacity=0.7,Margin=new Thickness(0,4,0,0)});
-  ToolButton(cacheTools,"Open cache folder",()=>OpenFolder("cache"));ToolButton(fileTools,"Open save storage",()=>OpenFolder(Path.Combine(DataDir,"7952987A","storage")));
+  ToolButton(cacheTools,"Open cache folder",()=>OpenFolder("cache"));ToolButton(fileTools,"Open save storage",()=>OpenFolder(Path.Combine("data","7952987A","storage")));
   ToolButton(fileTools,"Open logs folder",()=>OpenFolder("logs"));
   ToolButton(launcherTools,"Open launcher folder",()=>{Updates.HomeDir(root,"Backups");OpenFolder(Updates.Home);});
   ToolButton(launcherTools,"Delete launcher backups",()=>{RequireIdle();string dir=Path.Combine(root,Updates.Home,"Backups");if(!Directory.Exists(dir)||Directory.GetFileSystemEntries(dir).Length==0){MessageBox.Show(window,"There are no backups to delete.","Delete backups");return;}long bytes=new DirectoryInfo(dir).GetFiles("*",SearchOption.AllDirectories).Sum(f=>f.Length);if(MessageBox.Show(window,"Permanently delete every backup in "+dir+" ("+(bytes/1048576.0).ToString("0.0")+" MB)? Your game, saves, settings and shader cache are not touched. This can't be undone.","Delete backups",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;Directory.Delete(dir,true);Directory.CreateDirectory(dir);status.Text="Backups deleted ("+(bytes/1048576.0).ToString("0.0")+" MB freed).";});ToolButton(fileTools,"Open settings.ini",()=>OpenFile(Settings));
@@ -378,7 +362,7 @@ partial class Launcher {
   ButtonRow(xessGroup,"Open XeSS DLL folder",()=>{Directory.CreateDirectory(Path.Combine(root,"bin","xess"));OpenFolder(Path.Combine("bin","xess"));});
   ToolButton(fileTools,"Show active FSR log lines",()=>{var log=Path.Combine(root,"logs","play.log.err");if(!File.Exists(log))log=Path.Combine(root,"logs","play.log");var lines=File.ReadAllLines(log).Where(l=>l.Contains("FSR:")||l.Contains("context made")||l.Contains("FSR at the start")).ToArray();MessageBox.Show(window,lines.Length==0?"No matching runtime lines yet.":string.Join("\n",lines.Skip(Math.Max(0,lines.Length-10))),"FSR runtime log");});
   FeaturePages();CardifyPages();
-  loadedConfiguration=true;tabs.SelectedIndex=0;status.Text="Loaded current settings. Save changes before launching.";{string note=InstallNote();if(note.Contains(" instead of this folder")||note.Contains("doesn't look like")){status.Text=note;status.ToolTip=note;}}Refresh();
+  loadedConfiguration=true;tabs.SelectedIndex=0;status.Text="Loaded current settings. Save changes before launching.";Refresh();
  }
  string Summary(Dictionary<string,string> ini){
   Func<string,string> val=k=>ini.ContainsKey("picture/"+k)?ini["picture/"+k]:"default";
