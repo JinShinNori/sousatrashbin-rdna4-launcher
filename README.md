@@ -2,11 +2,9 @@
 
 ![Launcher v2.0.0 home screen](docs/launcher-v2.0.0.webp)
 
-An **unofficial Windows community launcher** for [SousaTrashBin’s Larp AMD RDNA 4 builds](https://github.com/SousaTrashBin/larp).
+An **unofficial Windows community launcher** for [SousaTrashBin’s Larp AMD RDNA 4 builds](https://git.gtahub.st/sousanamain/larp).
 
 **Runtime credit goes to SousaTrashBin and the Larp upstream contributors.** 
-
-**This Launcher is not mandatory, this is for users who want an easy way to edit their settings, load their saves from other builds, and autochecks Sousa's Builds (Including RC's)**
 
 ## Why This Launcher?
 
@@ -21,7 +19,7 @@ It makes managing your existing Larp setup easier without replacing or modifying
 
 ## How to Run
 
-1. Download and extract a compatible **FULL Windows runtime package** from [SousaTrashBin’s releases](https://github.com/SousaTrashBin/larp/releases).
+1. Download and extract a compatible **FULL Windows runtime package** from [SousaTrashBin’s releases](https://git.gtahub.st/sousanamain/larp/releases).
 2. Download the **launcher ZIP** from this repository’s Releases section.
 3. Extract it and run **SousaTrashBIN RDNA4 AMD.exe**. No building required.
 4. Under **Launcher Location**, browse to your Larp installation folder or its `bin` folder, then click **Load**.
@@ -34,11 +32,12 @@ The launcher does not include the game or Larp runtime. Close the game before ch
 
 ## Features
 
-- Automatically checks SousaTrashBin’s GitHub releases at startup and every 30 minutes while the launcher is open for newer AMD/RDNA 4 runtime builds. Notifications and optional verified download/install are included; automatic checks can be disabled.
+- Automatically checks SousaTrashBin’s releases (now hosted at git.gtahub.st) at startup and every 30 minutes while the launcher is open for newer AMD/RDNA 4 runtime builds. Notifications and optional verified download/install are included; automatic checks can be disabled.
 - **New in v2.0.0:** a full redesign. Home screen with Console profile, Controls (input mode + Xbox/PlayStation buttons), version and upscaler cards; **Shader and Pipeline status** cards (green Ready / amber Re-warm recommended / red Needs pre-warm) with a Pre-Warm button that changes by itself and a warning before PLAY when the cache is out of date; card-style pages with smooth collapsible sections; a redesigned Tools page; an animated IN GAME badge.
 - **Intel XeSS** upscaling and XeSS frame generation (2x-4x), with an Intel XESS settings section and DLL installer. Built for SousaTrashBin's `v1.2.4-amd-full-4`.
 - Home screen quick box for **AMD FSR Ray Regeneration** with its key settings (render scale, motion stability, glossy filter width) — every option explained in plain words with its default.
 - One-click **Pre-Warm Shaders + Pipelines** on the Home screen.
+- Collapsible side menu and quick-jump buttons for Controls, Saves and Trainers in the header.
 - Settings grouped into collapsible sections (Basic, Advanced, AMD FSR, Ray Regeneration, HUD, Intel XESS; Graphics by Shadows, Textures, Lighting and more).
 - Everything the launcher creates (backups, downloads, state, logs) lives in one folder, `Larp/SousaTrashBIN RDNA4 AMD/` (`Backups`, `Downloads`, `State`, `Logs`), with a **Delete launcher backups** button in Tools.
 - Dashboard with console profile, installed runtime version and upscaler summary.
@@ -46,7 +45,7 @@ The launcher does not include the game or Larp runtime. Close the game before ch
 - Series X / Series S profile selection and first-session setup.
 - Shader scanning and recorded pipeline warm-up with reported progress.
 - Graphics, resolution, upscaling, frame generation and input settings exposed by compatible runtimes.
-- Checksum-verified runtime downloads, optional installation and backups.
+- Checksum-verified runtime downloads (file size plus the `bin/larp.exe` SHA-256 from the release notes), optional installation and backups.
 - Missing Agility SDK / SDL3 dependency detection and repair from a matching official FULL package.
 - Save-folder locator, save ZIP export/import, checksum validation and previous-storage backups.
 - Import a save folder or ZIP straight from another Larp-descended launcher (Bogdy, dilih, etc.), no manifest required.
@@ -56,7 +55,7 @@ Runtime support determines which options work. The Ultimate Edition option does 
 
 ## Installation
 
-1. Obtain a compatible FULL runtime package from [SousaTrashBin’s releases](https://github.com/SousaTrashBin/larp/releases).
+1. Obtain a compatible FULL runtime package from [SousaTrashBin’s releases](https://git.gtahub.st/sousanamain/larp/releases).
 2. Download and extract this launcher’s release ZIP.
 3. Run `SousaTrashBIN RDNA4 AMD.exe`.
 4. Browse to your existing Larp installation or its `bin` folder, then click **Load**.
@@ -76,7 +75,7 @@ Output: `src/build/SousaTrashBIN RDNA4 AMD.exe`.
 
 ## Credits
 
-- **[SousaTrashBin](https://github.com/SousaTrashBin/larp)** — AMD/RDNA 4 runtime build and upstream release source.
+- **[SousaTrashBin](https://git.gtahub.st/sousanamain/larp)** — AMD/RDNA 4 runtime build and upstream release source.
 - **[Larp upstream contributors](https://github.com/larpcity/larp)** — underlying compatibility layer.
 - **[joeplenty / Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)** — optional trainer.
 - **[ACDevkit / Kerosene](https://github.com/ACDevkit/Kerosene)** — optional trainer.

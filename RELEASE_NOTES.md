@@ -1,8 +1,9 @@
-# Launcher v2.0.2 (hotfix)
+# Launcher v2.0.2 (new upstream)
 
-- **Fixed:** the launcher could stay stuck on the "First Run" screen even after the game had been played. Some Larp setups save the game's settings in `%LOCALAPPDATA%\larp\data` instead of the Larp folder, and the launcher only looked in the Larp folder. It now checks both.
-- **Added:** launcher version at the top: shows your version and the latest one. If a newer launcher is out, the button turns into "Get vX" and opens the download page.
-- **Added:** the First Run screen shows which Larp installation was found, warns you if it isn't SousaTrashBin's AMD build, and says where your settings are kept.
+- **Changed:** Larp builds are now published at [git.gtahub.st/sousanamain/larp](https://git.gtahub.st/sousanamain/larp/releases), so GitHub no longer has the latest releases. Update checks, downloads and the runtime repair now read from there. The launcher only accepts downloads from that exact repository.
+- **Changed:** The new server publishes no per-file checksum. Downloads are now verified by exact file size and by the SHA-256 of `bin/larp.exe` inside the ZIP, which must match the hash printed in the release notes. A release without that hash can't be downloaded from inside the launcher.
+- **Removed:** The GitHub rate-limit workaround (releases feed scraping). It only worked on GitHub.
+- Trainers (Menyoo DX12, Kerosene) and the Intel XeSS SDK still come from their own GitHub projects.
 
 # Launcher v2.0.1 (hotfix)
 
